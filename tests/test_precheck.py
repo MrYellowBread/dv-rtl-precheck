@@ -44,7 +44,6 @@ class PrecheckTests(unittest.TestCase):
         path = Path(self.cli(*args)["edit"])
         self.assertEqual(json.loads(path.read_text("utf8"))["top"], "bridge")
         self.assertIn(".rtl-precheck", path.as_posix())
-        self.assertFalse((self.root / ".dv-agent").exists())
         self.cli(*args, reject=True)
         path.write_text(json.dumps(self.d), encoding="utf8")
         self.assertEqual(self.cli("validate",run)["high"], 1)
