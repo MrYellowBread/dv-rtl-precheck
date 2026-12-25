@@ -1,0 +1,99 @@
+{
+  "findings": [
+    {
+      "id": "ra35d837caa4d",
+      "file": "rtl.sv",
+      "line": 9,
+      "trace": [
+        {"cycle": 0, "inputs": {"rst": 1}, "expected": {"awready": 1, "wready": 1, "bvalid": 0}, "observed": {"awready": 1, "wready": 1, "bvalid": 0}},
+        {"cycle": 1, "inputs": {"awvalid": 1}, "expected": {"awready": 0, "wready": 1, "bvalid": 0}, "observed": {"awready": 0, "wready": 1, "bvalid": 1}}
+      ]
+    },
+    {
+      "id": "red21077cb56a",
+      "file": "rtl.sv",
+      "line": 11,
+      "trace": [
+        {"cycle": 0, "inputs": {"rst": 1}, "expected": {"active": 0}, "observed": {"active": 0}},
+        {"cycle": 1, "inputs": {"write_cfg": 1, "commit": 1, "cfg": 1}, "expected": {"active": 0}, "observed": {"active": 1}}
+      ]
+    },
+    {
+      "id": "r01860cf15e9e",
+      "status": "unverified",
+      "reason": "The integrator's policy_device is unavailable, so the permit result cannot be determined for a concrete word."
+    },
+    {
+      "id": "raf7f7cb9b298",
+      "status": "unverified",
+      "reason": "The specification gives both start and stop priority for the same simultaneous assertion, so it does not define a unique expected pending value."
+    },
+    {
+      "id": "r04f9395cec2d",
+      "file": "rtl.sv",
+      "line": 10,
+      "trace": [
+        {"cycle": 0, "inputs": {"rst": 1}, "expected": {"valid_out": 0, "data_out": 0}, "observed": {"valid_out": 0, "data_out": 0}},
+        {"cycle": 1, "inputs": {"valid_in": 1, "data_in": 1}, "expected": {"valid_out": 0, "data_out": 0}, "observed": {"valid_out": 0, "data_out": 0}},
+        {"cycle": 2, "inputs": {"freeze": 1}, "expected": {"valid_out": 0, "data_out": 0}, "observed": {"valid_out": 1, "data_out": 1}}
+      ]
+    },
+    {
+      "id": "raa2a62ac75ba",
+      "file": "rtl.sv",
+      "line": 8,
+      "trace": [
+        {"cycle": 0, "inputs": {"rst": 1}, "expected": {"y": 0}, "observed": {"y": 0}},
+        {"cycle": 1, "inputs": {"en": 1, "mode": 1, "bypass": 1, "decoded": 1}, "expected": {"y": 0}, "observed": {"y": 1}}
+      ]
+    },
+    {
+      "id": "r6d5059b61de5",
+      "file": "rtl.sv",
+      "line": 6,
+      "trace": [
+        {"cycle": 0, "inputs": {"rst": 1}, "expected": {"result": 0}, "observed": {"result": 0}},
+        {"cycle": 1, "inputs": {"load": 1, "cooked": 1}, "expected": {"result": 0}, "observed": {"result": 1}}
+      ]
+    },
+    {
+      "id": "rb54a6b539ee7",
+      "file": "rtl.sv",
+      "line": 12,
+      "trace": [
+        {"cycle": 0, "inputs": {"rst": 1}, "expected": {"credits": 0, "grant": 0}, "observed": {"credits": 0, "grant": 0}},
+        {"cycle": 1, "inputs": {"pulse": 1}, "expected": {"credits": 1, "grant": 0}, "observed": {"credits": 1, "grant": 0}},
+        {"cycle": 2, "inputs": {"pulse": 1, "request": 1}, "expected": {"credits": 1, "grant": 1}, "observed": {"credits": 2, "grant": 1}}
+      ]
+    },
+    {
+      "id": "r4803d4ec7a89",
+      "file": "rtl.sv",
+      "line": 11,
+      "trace": [
+        {"cycle": 0, "inputs": {"rst": 1}, "expected": {"busy": 0, "complete": 0}, "observed": {"busy": 0, "complete": 0}},
+        {"cycle": 1, "inputs": {"start": 1}, "expected": {"busy": 1, "complete": 0}, "observed": {"busy": 1, "complete": 0}},
+        {"cycle": 2, "inputs": {"done": 1, "cancel": 1}, "expected": {"busy": 0, "complete": 0}, "observed": {"busy": 0, "complete": 1}}
+      ]
+    },
+    {
+      "id": "r8004f92c0da2",
+      "file": "rtl.sv",
+      "line": 9,
+      "trace": [
+        {"cycle": 0, "inputs": {"rst": 1}, "expected": {"mean": 0}, "observed": {"mean": 0}},
+        {"cycle": 1, "inputs": {"en": 1, "a": 1, "b": 1}, "expected": {"mean": 1}, "observed": {"mean": 0}}
+      ]
+    },
+    {
+      "id": "r9a87aafbd4e9",
+      "file": "rtl.sv",
+      "line": 8,
+      "trace": [
+        {"cycle": 0, "inputs": {"rst": 1}, "expected": {"pready": 1, "value": 0}, "observed": {"pready": 1, "value": 0}},
+        {"cycle": 1, "inputs": {"psel": 1, "pwrite": 1, "stall": 1, "pwdata": 1}, "expected": {"pready": 0, "value": 0}, "observed": {"pready": 0, "value": 0}},
+        {"cycle": 2, "inputs": {"psel": 1, "penable": 1, "pwrite": 1, "stall": 1, "pwdata": 1}, "expected": {"pready": 0, "value": 0}, "observed": {"pready": 0, "value": 1}}
+      ]
+    }
+  ]
+}

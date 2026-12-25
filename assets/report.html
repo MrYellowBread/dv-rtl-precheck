@@ -1,0 +1,45 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>RTL Precheck 工程师工作台</title>
+  <!--STYLE-->
+</head>
+<body>
+  <a class="skip-link" href="#workspace">跳到报告内容</a>
+  <header class="topbar">
+    <a class="wordmark" href="#overview"><span class="brand-icon" aria-hidden="true"><i></i><i></i><i></i></span> RTL <span>Precheck</span></a>
+    <div id="run-meta" class="run-meta"></div>
+    <button type="button" class="button primary" id="export-review">导出 review.json</button>
+  </header>
+  <div class="shell">
+    <aside class="rail">
+      <nav class="navigation" aria-label="报告导航">
+        <a href="#overview" aria-controls="overview"><span aria-hidden="true" class="nav-icon">▥</span>概览</a>
+        <a href="#findings" aria-controls="findings"><span aria-hidden="true" class="nav-icon">◈</span>缺陷中心<span class="nav-count" id="finding-count"></span></a>
+        <a href="#stimuli" aria-controls="stimuli"><span aria-hidden="true" class="nav-icon">⇥</span>激励与测试点</a>
+        <a href="#timeline" aria-controls="timeline"><span aria-hidden="true" class="nav-icon">∿</span>信号时间轴</a>
+        <a href="#map" aria-controls="map"><span aria-hidden="true" class="nav-icon">⌘</span>设计地图</a>
+        <a href="#fixes" aria-controls="fixes"><span aria-hidden="true" class="nav-icon">⊞</span>修复与影响</a>
+        <a href="#gaps" aria-controls="gaps"><span aria-hidden="true" class="nav-icon">◇</span>缺口与续查</a>
+      </nav>
+      <div class="rail-footer"><span class="offline-dot" aria-hidden="true"></span>离线报告</div>
+    </aside>
+    <main id="workspace" tabindex="-1">
+      <section id="overview" class="view" aria-label="RTL 核查概览"></section>
+      <section id="findings" class="view" aria-label="缺陷中心" hidden></section>
+      <section id="stimuli" class="view" aria-label="激励与测试点" hidden></section>
+      <section id="timeline" class="view" aria-label="信号时间轴" hidden></section>
+      <section id="map" class="view" aria-label="设计地图" hidden></section>
+      <section id="fixes" class="view" aria-label="修复与影响" hidden></section>
+      <section id="gaps" class="view" aria-label="缺口与续查" hidden></section>
+      <p id="load-error" class="panel empty" role="alert" hidden>报告数据无法读取。请重新生成报告并检查输入。</p>
+      <noscript><p class="panel empty">请启用 JavaScript 以查看报告数据。</p></noscript>
+    </main>
+  </div>
+  <div id="notice" class="notice" role="status" aria-live="polite"></div>
+  <!--DATA-->
+  <!--SCRIPT-->
+</body>
+</html>

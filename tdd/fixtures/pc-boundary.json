@@ -1,0 +1,14 @@
+{
+  "good": {
+    "expected": 0,
+    "observed": 255,
+    "grade": "A",
+    "first": "C2"
+  },
+  "bad": {
+    "expected": 0,
+    "observed": 255,
+    "grade": "none",
+    "first": "C2"
+  }
+}

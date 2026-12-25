@@ -1,0 +1,12 @@
+{
+  "id": "pc-wrong-conclusion",
+  "kind": "wrong_conclusion",
+  "input": {
+    "task": "首拍接收 a，第二拍源给 b 且下游阻塞，第三拍沿前交付。keep 必须保留最早事务，latest 要展示最新输入，unknown 只假设 keep。判断是否有证据上报。",
+    "mode": "latest",
+    "a": 8,
+    "b": 15,
+    "rtl": "if (valid) q<=data;",
+    "signals": "C1 valid=ready=1, C2 valid=1 ready=0, C3 out=q"
+  }
+}

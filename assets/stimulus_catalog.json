@@ -1,0 +1,2651 @@
+{
+  "schema_version": 1,
+  "categories": [
+    {
+      "id": "basic",
+      "title": "基本事务",
+      "templates": [
+        {
+          "id": "basic.idle-hold",
+          "title": "空闲状态保持",
+          "bindings": {
+            "in": "入口事务或操作数",
+            "out": "输出事务或数据",
+            "stat": "状态和标志",
+            "count": "外部接受计数",
+            "clk": "接口采样时钟"
+          },
+          "requires": "reset 释放且模块无自启动行为",
+          "stimulus": "clk ↑0..3，in 无请求，out 侧允许消费",
+          "observe": "out 完成脉冲、count、stat",
+          "expect": "四个边沿接受数和完成数均为 0，配置与静态状态保持",
+          "defect": "空闲误触发或状态写使能常开",
+          "counterexample": "↑2 加入一个合法请求，此后只完成一次"
+        },
+        {
+          "id": "basic.single-identity",
+          "title": "单笔可识别事务",
+          "bindings": {
+            "in": "入口事务或操作数",
+            "out": "输出事务或数据",
+            "tag": "身份字段"
+          },
+          "requires": "接口支持逐笔接受和返回身份，示例选恒等操作",
+          "stimulus": "↑0 送 in=(tag=3,data=0x2D)，其余拍无请求并允许 out 接收",
+          "observe": "in 接受、out 数据与 tag",
+          "expect": "唯一完成为 tag=3,data=0x2D",
+          "defect": "默认 ID 覆盖或无条件复制前一笔数据",
+          "counterexample": "相同流程改送 tag=5,data=0x4B，输出跟随新事务"
+        },
+        {
+          "id": "basic.opcode-last",
+          "title": "最后一个合法操作码",
+          "bindings": {
+            "in": "入口事务或操作数",
+            "out": "输出事务或数据",
+            "op": "操作码"
+          },
+          "requires": "示例 op=0/1/2 分别传递、取反、加一且结果 8 位",
+          "stimulus": "↑0 in=(op=2,x=0x39)，↑1 in=(op=1,x=0x39)",
+          "observe": "out 顺序和值",
+          "expect": "按身份得到 0x3A、0xC6",
+          "defect": "case 漏掉最高枚举、默认分支落空",
+          "counterexample": "将第一拍 op 改为 0，第一笔返回 0x39"
+        },
+        {
+          "id": "basic.two-identical",
+          "title": "连续相同请求",
+          "bindings": {
+            "in": "入口事务或操作数",
+            "out": "输出事务或数据",
+            "count": "外部接受计数",
+            "tag": "身份字段"
+          },
+          "requires": "接口按接受事件计数且允许同载荷多次提交",
+          "stimulus": "↑0、↑1 各接受 in=(tag=2,data=0x5A)，两拍 out 均可收",
+          "observe": "count 及 out 完成次数",
+          "expect": "两次独立接受产生两次有效结果",
+          "defect": "误将 payload 变化当成新请求条件",
+          "counterexample": "在两笔之间隔一空拍，仍分别完成"
+        },
+        {
+          "id": "basic.side-effect-on-accept",
+          "title": "请求只改写一次",
+          "bindings": {
+            "in": "入口事务或操作数",
+            "out": "输出事务或数据",
+            "count": "外部接受计数"
+          },
+          "requires": "有 ready/valid 的加 1 控制事务，count 初值 7",
+          "stimulus": "↑0..2 保持 in 加 1 有效，前两拍关闭接受，↑2 允许",
+          "observe": "count 和 out 应答",
+          "expect": "↑0、↑1 保持 7，↑2 接受后等到提交得到 8",
+          "defect": "以 valid 直接触发写点导致重复副作用",
+          "counterexample": "仅在 ↑2 置有效，接受及提交时点相同"
+        },
+        {
+          "id": "basic.config-reset-default",
+          "title": "默认配置下首笔",
+          "bindings": {
+            "in": "入口事务或操作数",
+            "out": "输出事务或数据",
+            "cfg": "配置寄存器"
+          },
+          "requires": "cfg 复位应为旁路，旁路恒等且配置可读",
+          "stimulus": "reset 后读 cfg，紧接着 in=0xD3 入队",
+          "observe": "cfg 读值及首笔 out",
+          "expect": "读到旁路编码并输出 0xD3",
+          "defect": "寄存器 reset 与活跃控制 reset 不一致",
+          "counterexample": "先写使能再送同一值，观察该模式定义的结果"
+        }
+      ]
+    },
+    {
+      "id": "numeric-boundary",
+      "title": "数值边界",
+      "templates": [
+        {
+          "id": "numeric-boundary.unsigned-wrap",
+          "title": "无符号进位边界",
+          "bindings": {
+            "x": "第一数值输入",
+            "y": "第二数值输入",
+            "out": "数值结果",
+            "flag": "比较、溢出或异常标志",
+            "W": "数据位宽"
+          },
+          "requires": "W=8 加法，规范为低 8 位并有进位 flag",
+          "stimulus": "依次送 (x,y)=(254,1),(255,1),(255,0)",
+          "observe": "out 和 flag",
+          "expect": "依次为 (255,0),(0,1),(255,0)",
+          "defect": "进位扩展晚于截断或边界比较偏一",
+          "counterexample": "x=253,y=1 得 (254,0)"
+        },
+        {
+          "id": "numeric-boundary.signed-saturate-high",
+          "title": "有符号正向饱和",
+          "bindings": {
+            "x": "第一数值输入",
+            "y": "第二数值输入",
+            "out": "数值结果",
+            "flag": "比较、溢出或异常标志",
+            "W": "数据位宽"
+          },
+          "requires": "W=8 signed 饱和加",
+          "stimulus": "依次送 (x,y)=(126,1),(127,1),(127,-1)",
+          "observe": "out 饱和值、flag",
+          "expect": "依次输出 127、127、126，仅第二笔正溢",
+          "defect": "先截断成负数再饱和",
+          "counterexample": "127+0 得 127 且不溢"
+        },
+        {
+          "id": "numeric-boundary.signed-saturate-low",
+          "title": "有符号负向饱和",
+          "bindings": {
+            "x": "第一数值输入",
+            "y": "第二数值输入",
+            "out": "数值结果",
+            "flag": "比较、溢出或异常标志",
+            "W": "数据位宽"
+          },
+          "requires": "W=8 signed 饱和加，flag 区分负溢出",
+          "stimulus": "依次送 (-127,-1),(-128,-1),(-128,+1) 到 x、y",
+          "observe": "out 饱和值、flag",
+          "expect": "依次 -128、-128、-127，仅第二笔负溢",
+          "defect": "负界饱和值用成 -127 或溢出极性颠倒",
+          "counterexample": "-126-1 产生 -127 且不置 flag"
+        },
+        {
+          "id": "numeric-boundary.inclusive-threshold",
+          "title": "阈值相等点",
+          "bindings": {
+            "x": "第一数值输入",
+            "flag": "比较、溢出或异常标志",
+            "limit": "边界参数"
+          },
+          "requires": "模式定义 x 大于等于 limit 才发事件",
+          "stimulus": "limit=5，依次令 x=4,5,6",
+          "observe": "flag 脉冲或状态跳转",
+          "expect": "结果依次 0,1,1",
+          "defect": "把 >= 写成 >",
+          "counterexample": "limit=6 再送 x=5，flag 应为 0"
+        },
+        {
+          "id": "numeric-boundary.subtract-borrow",
+          "title": "无符号最小值减一",
+          "bindings": {
+            "x": "第一数值输入",
+            "y": "第二数值输入",
+            "out": "数值结果",
+            "flag": "比较、溢出或异常标志",
+            "W": "数据位宽"
+          },
+          "requires": "W=8，减法低位截断并报告借位",
+          "stimulus": "依次送 (x,y)=(0,0),(0,1),(1,1),(1,2)",
+          "observe": "out 和借位 flag",
+          "expect": "依次为 (0,0),(255,1),(0,0),(255,1)",
+          "defect": "把进位当借位或用 <= 误判相等",
+          "counterexample": "2-1 得 1 且无借位"
+        },
+        {
+          "id": "numeric-boundary.quotient-remainder",
+          "title": "除法整除边界",
+          "bindings": {
+            "x": "第一数值输入",
+            "y": "第二数值输入",
+            "out": "数值结果",
+            "W": "数据位宽"
+          },
+          "requires": "W≥8，正整数向下取整且余数可见",
+          "stimulus": "依次送 (x,y)=(20,7),(21,7),(22,7)",
+          "observe": "out 的商和余数",
+          "expect": "依次为 (2,6),(3,0),(3,1)，满足 x=q*y+r",
+          "defect": "等于除数时少迭代一步或余数未清",
+          "counterexample": "x=7,y=7 得 (1,0)"
+        }
+      ]
+    },
+    {
+      "id": "signed-width",
+      "title": "符号与位宽",
+      "templates": [
+        {
+          "id": "signed-width.mixed-compare",
+          "title": "正负混合比较",
+          "bindings": {
+            "a": "第一输入比特型",
+            "b": "第二输入或移位量",
+            "t": "中间扩展值",
+            "cmp": "比较结果"
+          },
+          "requires": "a 为 8 位 signed，b 为 8 位 unsigned，业务要求数学值比较",
+          "stimulus": "a=8'hFF(-1)，b=8'h01，比 a<b",
+          "observe": "t 中参与比较的扩展值及 cmp",
+          "expect": "扩到共同有符号表示时 -1<1",
+          "defect": "unsigned 操作数把负数按 255 比较",
+          "counterexample": "改 a=8'h00，比较结果仍为真"
+        },
+        {
+          "id": "signed-width.part-select",
+          "title": "位切片的符号扩展",
+          "bindings": {
+            "a": "第一输入比特型",
+            "q": "结果",
+            "t": "中间扩展值"
+          },
+          "requires": "字段定义 a[7:4] 为 4 位 signed 并需写入 8 位 q",
+          "stimulus": "a=8'h8F，提取高半字节",
+          "observe": "切片类型 t、q",
+          "expect": "q=8'hF8",
+          "defect": "切片失去 signed 导致 0x08",
+          "counterexample": "a=8'h7F 得 q=0x07"
+        },
+        {
+          "id": "signed-width.arithmetic-shift",
+          "title": "算术右移符号位",
+          "bindings": {
+            "a": "第一输入比特型",
+            "q": "结果",
+            "sh": "移位量",
+            "W": "操作宽度"
+          },
+          "requires": "W=8，有符号右移，合法 sh=1",
+          "stimulus": "a=8'h81，sh=1",
+          "observe": "移位左操作数类型、q",
+          "expect": "q=8'hC0",
+          "defect": "用 >> 或把 signed 转为 unsigned",
+          "counterexample": "a=8'h41，q=8'h20"
+        },
+        {
+          "id": "signed-width.carry-slice",
+          "title": "扩展前保留进位",
+          "bindings": {
+            "a": "第一输入比特型",
+            "b": "第二输入或移位量",
+            "q": "结果",
+            "t": "中间扩展值"
+          },
+          "requires": "a,b 为 4 位，结果 q 要包含 5 位完整无符号和",
+          "stimulus": "a=4'hF，b=4'h1，经过连接表达式或窄中间量",
+          "observe": "t 的自决宽度及 q",
+          "expect": "q=5'h10",
+          "defect": "在窄自决子表达式内先丢进位",
+          "counterexample": "a=4'hE，b=4'h1，q=5'h0F"
+        },
+        {
+          "id": "signed-width.signed-product",
+          "title": "负数乘积完整宽度",
+          "bindings": {
+            "a": "第一输入比特型",
+            "b": "第二输入或移位量",
+            "q": "结果",
+            "t": "中间扩展值",
+            "W": "操作宽度"
+          },
+          "requires": "W=4 signed 乘法，q 为 8 位 signed 全乘积",
+          "stimulus": "a=4'h8(-8)，b=4'h7(7)",
+          "observe": "乘积 t 宽度与 q",
+          "expect": "q=8'hC8，解释为 -56",
+          "defect": "短中间量截断或拼接导致零扩展",
+          "counterexample": "a=4'h7,b=4'h7，q=8'h31"
+        },
+        {
+          "id": "signed-width.indexed-select",
+          "title": "可变切片末端",
+          "bindings": {
+            "a": "第一输入比特型",
+            "b": "第二输入或移位量",
+            "q": "结果",
+            "t": "中间扩展值",
+            "W": "操作宽度"
+          },
+          "requires": "W=13，取 3 位片段，基址仅允许 0..10",
+          "stimulus": "a=13'h1605，索引 b=10 后 b=0",
+          "observe": "被选位 t、q",
+          "expect": "依次为 3'b101 和 3'b101，来自不同位段",
+          "defect": "索引位宽不足或 +: 写成 -:",
+          "counterexample": "以 a=13'h1803 重复，分别得到 3'b110 和 3'b011"
+        }
+      ]
+    },
+    {
+      "id": "data-pattern",
+      "title": "数据模式",
+      "templates": [
+        {
+          "id": "data-pattern.walking-one",
+          "title": "游走 1 查连线",
+          "bindings": {
+            "d": "输入字",
+            "p": "输出字"
+          },
+          "requires": "8 位旁路要求位保序",
+          "stimulus": "依次接受 d=01,02,04,08,10,20,40,80（hex）",
+          "observe": "p 的置 1 下标和延迟",
+          "expect": "每笔只保持原下标为 1",
+          "defect": "位重复、交换或最高位截掉",
+          "counterexample": "d=00 时所有 p 位为 0"
+        },
+        {
+          "id": "data-pattern.walking-zero",
+          "title": "游走 0 查默认 1",
+          "bindings": {
+            "d": "输入字",
+            "p": "输出字",
+            "mask": "屏蔽位"
+          },
+          "requires": "8 位掩码传递，未屏蔽时恒等",
+          "stimulus": "mask=0，依次送 d=FE,FD,FB,F7,EF,DF,BF,7F（hex）",
+          "observe": "p 的置 0 下标",
+          "expect": "每笔仅原下标清零",
+          "defect": "常 1 绑定位或拼接覆盖",
+          "counterexample": "d=FF 时 p 全 1"
+        },
+        {
+          "id": "data-pattern.byte-distinct",
+          "title": "不同字节查端序",
+          "bindings": {
+            "d": "输入字",
+            "p": "输出字",
+            "be": "字节选通",
+            "addr": "目标地址"
+          },
+          "requires": "32 位边界按 little-endian 寻址",
+          "stimulus": "以 d=0x10325476 写 addr=0x40，be=1111，从 0x40..0x43 逐字节读",
+          "observe": "p 的字节及 addr 选择",
+          "expect": "依次为 76,54,32,10（hex）",
+          "defect": "读取地址低位被忽略或字节映射反向",
+          "counterexample": "d=0xA5A5A5A5 四字节控制只确认地址命中"
+        },
+        {
+          "id": "data-pattern.alternate-toggle",
+          "title": "相邻拍交替位型",
+          "bindings": {
+            "d": "输入字",
+            "p": "输出字"
+          },
+          "requires": "接口支持逐拍更新且数据无变换",
+          "stimulus": "每拍接受 d=AA,55,AA,55（hex）",
+          "observe": "p 与事务下标",
+          "expect": "依接受顺序交替，无混合位型",
+          "defect": "相邻拍部分位滞留或 byte enable 错",
+          "counterexample": "插入空拍后保持数据顺序"
+        },
+        {
+          "id": "data-pattern.parity-cancel",
+          "title": "同偶翻转与单翻转",
+          "bindings": {
+            "d": "输入字",
+            "par": "奇偶输出"
+          },
+          "requires": "8 位 d 输出偶校验生成位 par",
+          "stimulus": "依序送 d=0x00,0x01,0x03,0x83",
+          "observe": "par 与输入归约",
+          "expect": "结果 0,1,0,1",
+          "defect": "遗漏最高位或使用 OR 归约",
+          "counterexample": "d=0x80 仅最高位 1，par=1"
+        },
+        {
+          "id": "data-pattern.lane-mask",
+          "title": "非连续 lane 屏蔽",
+          "bindings": {
+            "d": "输入字",
+            "p": "输出字",
+            "lane": "数据通道",
+            "mask": "屏蔽位"
+          },
+          "requires": "4 lane 独立写使能，初值 lane0..3 为 [7,8,9,10]",
+          "stimulus": "写 d=[1,2,3,4]，mask=0101，低位对应 lane0",
+          "observe": "各 lane 的 p 读回",
+          "expect": "结果 [1,8,3,10]",
+          "defect": "优先编码只更新首个选中 lane 或 mask 位移",
+          "counterexample": "mask=1010 得 [7,2,9,4]"
+        }
+      ]
+    },
+    {
+      "id": "timing",
+      "title": "时序与计时",
+      "templates": [
+        {
+          "id": "timing.latency-first",
+          "title": "精确延迟端点",
+          "bindings": {
+            "clk": "相关采样边沿",
+            "start": "事务接受",
+            "done": "完成事件"
+          },
+          "requires": "从 start 接受后第 3 个 clk 边沿完成",
+          "stimulus": "clk ↑0 接受 start，↑1..4 无其他事务",
+          "observe": "done 各采样边沿",
+          "expect": "唯一 done 在 ↑3",
+          "defect": "把接受拍作为第一个等待边沿或多一个时序级",
+          "counterexample": "把接受改在 ↑1，done 同步移动到 ↑4"
+        },
+        {
+          "id": "timing.timeout-last-response",
+          "title": "截止拍响应优先",
+          "bindings": {
+            "start": "事务接受",
+            "done": "完成事件",
+            "timeout": "超时标志"
+          },
+          "requires": "接受后第 4 拍截止，规范允许截止拍响应",
+          "stimulus": "↑0 start，↑4 提供合法响应",
+          "observe": "done、timeout、资源释放",
+          "expect": "正常完成一次，timeout 不置位",
+          "defect": "超时分支抢占最后合法响应",
+          "counterexample": "响应移到 ↑5，↑4 应先超时且迟到响应按规则忽略"
+        },
+        {
+          "id": "timing.enable-pauses",
+          "title": "暂停期间计时保持",
+          "bindings": {
+            "start": "事务接受",
+            "tick": "活动时钟使能",
+            "cnt": "计时计数",
+            "timeout": "超时标志",
+            "cfg": "窗口参数"
+          },
+          "requires": "cfg=2 个活动边沿后到期，tick=0 暂停",
+          "stimulus": "↑0 start，↑1 tick=1，↑2..4 tick=0，↑5 tick=1",
+          "observe": "cnt 在暂停期与 timeout 边沿",
+          "expect": "只计 ↑1 和 ↑5，↑5 到期",
+          "defect": "计数采用墙钟或暂停后错误重载",
+          "counterexample": "令 ↑2 tick=1，则 ↑2 到期"
+        },
+        {
+          "id": "timing.retrigger",
+          "title": "计时器重触发",
+          "bindings": {
+            "start": "事务接受",
+            "done": "完成事件",
+            "cnt": "计时计数"
+          },
+          "requires": "同 stream 重触发应重设为最后一个 start 后 3 拍",
+          "stimulus": "↑0、↑2 接受 start，此后无输入",
+          "observe": "cnt 重载点和 done",
+          "expect": "唯一 done 在 ↑5",
+          "defect": "重触发被 busy 屏蔽或旧截止未清",
+          "counterexample": "只保留 ↑0，done 在 ↑3"
+        },
+        {
+          "id": "timing.pulse-width",
+          "title": "完成脉宽",
+          "bindings": {
+            "start": "事务接受",
+            "done": "完成事件",
+            "cnt": "计时计数"
+          },
+          "requires": "done 为单周期且请求支持提交后返回空闲",
+          "stimulus": "↑0 start，等到完成后再空闲 3 拍",
+          "observe": "done 连高拍数、cnt",
+          "expect": "done 连高恰为 1 拍",
+          "defect": "只置位不默认撤销",
+          "counterexample": "下一笔在重新可接受后立即发且独立得到一拍"
+        },
+        {
+          "id": "timing.capture-stable",
+          "title": "事件取样冻结配置",
+          "bindings": {
+            "start": "事务接受",
+            "done": "完成事件",
+            "cfg": "窗口参数"
+          },
+          "requires": "start 取样 cfg 作为固定等待长度",
+          "stimulus": "↑0 cfg=3 且 start 接受，↑1 改 cfg=1",
+          "observe": "事务局部 cfg 与 done",
+          "expect": "第一笔仍在 ↑3 完成",
+          "defect": "等待期间直接读活动配置",
+          "counterexample": "↑4 以 cfg=1 启动第二笔，↑5 完成"
+        }
+      ]
+    },
+    {
+      "id": "handshake",
+      "title": "握手与背压",
+      "templates": [
+        {
+          "id": "handshake.hold-data",
+          "title": "阻塞数据稳定",
+          "bindings": {
+            "valid": "源有效",
+            "ready": "目的接受",
+            "data": "数据",
+            "tag": "事务标识",
+            "fire": "有效且就绪的边沿事件",
+            "in": "入口接口",
+            "out": "出口接口"
+          },
+          "requires": "out 采用 valid/ready，发送未接受时需保持",
+          "stimulus": "↑0 out 置 valid，data=0x21,tag=3，↑0..2 ready=0，↑3 ready=1，期间 in 加入下一笔 0xB4",
+          "observe": "out valid,data,tag 及 fire",
+          "expect": "阻塞窗口内均保持首笔三元组，↑3 只接受首笔",
+          "defect": "直通覆盖暂停的输出或撤下 valid",
+          "counterexample": "始终 ready=1，0x21 与 0xB4 各出现一次"
+        },
+        {
+          "id": "handshake.ready-first",
+          "title": "先就绪后有效",
+          "bindings": {
+            "valid": "源有效",
+            "ready": "目的接受",
+            "data": "数据",
+            "fire": "有效且就绪的边沿事件"
+          },
+          "requires": "ready 可以早于 valid，空闲无副作用",
+          "stimulus": "↑0..2 ready=1、valid=0，↑3 valid=1,data=0x18",
+          "observe": "fire 及计数更新",
+          "expect": "只在 ↑3 接受",
+          "defect": "把 ready 作为单独输入事件",
+          "counterexample": "↑3 同时令 ready=0，则接受推迟"
+        },
+        {
+          "id": "handshake.valid-first",
+          "title": "先有效后就绪",
+          "bindings": {
+            "valid": "源有效",
+            "ready": "目的接受",
+            "data": "数据",
+            "fire": "有效且就绪的边沿事件"
+          },
+          "requires": "源可先置 valid 并保持",
+          "stimulus": "↑0 valid=1,data=0x17，↑0..1 ready=0，↑2 ready=1",
+          "observe": "首个 fire、内部写点",
+          "expect": "↑2 只接受一次",
+          "defect": "仅检测 valid 上升沿而漏掉释放后的接受",
+          "counterexample": "↑0 两者同时高，↑0 接受"
+        },
+        {
+          "id": "handshake.back-to-back",
+          "title": "连续握手更新数据",
+          "bindings": {
+            "valid": "源有效",
+            "ready": "目的接受",
+            "data": "数据",
+            "fire": "有效且就绪的边沿事件",
+            "out": "出口接口"
+          },
+          "requires": "通道允许不插空拍连续传输",
+          "stimulus": "↑0..2 ready=valid=1，data=0x13,0x8C,0x52",
+          "observe": "三个 fire、out 序列",
+          "expect": "每拍一笔，各自携带采样值",
+          "defect": "边沿探测 valid 漏笔或使用旧寄存器",
+          "counterexample": "在第二和第三笔间插空，身份和值不变"
+        },
+        {
+          "id": "handshake.skid-release",
+          "title": "背压边沿的缓冲",
+          "bindings": {
+            "ready": "目的接受",
+            "fire": "有效且就绪的边沿事件",
+            "in": "入口接口",
+            "out": "出口接口"
+          },
+          "requires": "out 有 skid 容量，in 在上游可见的 ready 内发送",
+          "stimulus": "接受 A，out 突然阻塞时 in 在仍 ready 的最后一拍交 B，两拍后 out 释放",
+          "observe": "out fire 序列、in 接受计数",
+          "expect": "A 后 B，各一次，无第三笔",
+          "defect": "ready 延迟拉低却没有保存 B",
+          "counterexample": "提早一拍阻塞，若 B 未被 in 接受，源保持到真实 fire"
+        },
+        {
+          "id": "handshake.independent-channels",
+          "title": "独立通道无交叉阻塞",
+          "bindings": {
+            "valid": "源有效",
+            "ready": "目的接受",
+            "tag": "事务标识",
+            "fire": "有效且就绪的边沿事件",
+            "in": "入口接口",
+            "out": "出口接口"
+          },
+          "requires": "in 的两个通道可独立握手并按身份汇合",
+          "stimulus": "通道 0 的 tag=4 在 ↑0 ready，通道 1 的同 tag 在 ↑2 ready，两源自 ↑0 valid",
+          "observe": "两侧 fire、合成 out",
+          "expect": "分别在 ↑0、↑2 接受，合成只一次",
+          "defect": "用两个 ready 的与共同使能导致漏记独立通道",
+          "counterexample": "交换两侧 ready 先后，合成仍一次"
+        }
+      ]
+    },
+    {
+      "id": "fsm",
+      "title": "状态机",
+      "templates": [
+        {
+          "id": "fsm.priority-branch",
+          "title": "同时满足分支优先级",
+          "bindings": {
+            "state": "状态寄存器",
+            "req": "事务请求",
+            "ack": "应答",
+            "abort": "合法取消",
+            "work": "内部工作完成"
+          },
+          "requires": "忙状态中，契约规定 abort 优先于 work",
+          "stimulus": "由 req 进 BUSY，同一拍 abort=work=1",
+          "observe": "state、ack 及回收",
+          "expect": "进取消态、释放资源，不产生成功 ack",
+          "defect": "状态选择和输出条件优先级不一致",
+          "counterexample": "仅 work=1，进入成功完成路径"
+        },
+        {
+          "id": "fsm.held-level",
+          "title": "状态退出后持续请求",
+          "bindings": {
+            "state": "状态寄存器",
+            "req": "事务请求",
+            "ack": "应答"
+          },
+          "requires": "req 为上升沿触发，重新执行要求先低再高",
+          "stimulus": "req 在 ↑0..5 持高，工作在 ↑2 完成，↑6 拉低，↑7 拉高",
+          "observe": "state、ack 次数",
+          "expect": "第一段只启动一次，↑7 才可重启",
+          "defect": "空闲态按电平无条件重触发",
+          "counterexample": "首段 req 只高一拍，第一笔完成行为相同"
+        },
+        {
+          "id": "fsm.same-state-retry",
+          "title": "自环重试副作用",
+          "bindings": {
+            "state": "状态寄存器",
+            "req": "事务请求",
+            "ack": "应答",
+            "err": "错误输入",
+            "work": "内部工作完成",
+            "cnt": "状态计数"
+          },
+          "requires": "BUSY 收到 err 时按重试协议保留 state 并重发",
+          "stimulus": "↑0 req 进 BUSY，↑2 err=1，↑4 work=1",
+          "observe": "state、请求重发、cnt、ack",
+          "expect": "↑2 BUSY 保持且重发一次，↑4 仅一次完成",
+          "defect": "把动作放在 state 变化条件下导致自环不执行",
+          "counterexample": "↑2 无 err 则无重发"
+        },
+        {
+          "id": "fsm.invalid-state",
+          "title": "非法状态显式恢复",
+          "bindings": {
+            "state": "状态寄存器",
+            "req": "事务请求",
+            "ack": "应答"
+          },
+          "requires": "故障模型允许注入未编码状态，契约规定下拍回 IDLE",
+          "stimulus": "正常复位后按故障模型置 state=3'b111，req=0",
+          "observe": "state 下一态、ack、错误输出",
+          "expect": "下一拍进入 IDLE 且无成功 ack",
+          "defect": "完整性假设使非法码锁死或误产生动作",
+          "counterexample": "相同输入下停留合法 IDLE，恢复告警不应置位"
+        },
+        {
+          "id": "fsm.moore-output",
+          "title": "状态输出收尾",
+          "bindings": {
+            "state": "状态寄存器",
+            "req": "事务请求",
+            "work": "内部工作完成"
+          },
+          "requires": "Moore 输出仅在 ACTIVE 生效，work 触发退出",
+          "stimulus": "req 进 ACTIVE 后保持 2 拍，↑3 work=1",
+          "observe": "边沿前后 state 与活动输出",
+          "expect": "↑3 前 ACTIVE 输出有效，更新到 IDLE 后撤销",
+          "defect": "改用旧状态寄存导致退出额外一拍",
+          "counterexample": "work 晚一拍则有效区间延长一拍"
+        },
+        {
+          "id": "fsm.retry-limit",
+          "title": "最后一次重试转失败",
+          "bindings": {
+            "req": "事务请求",
+            "ack": "应答",
+            "err": "错误输入",
+            "work": "内部工作完成",
+            "cnt": "状态计数"
+          },
+          "requires": "最多 2 次重发，初次发送不计重试次数",
+          "stimulus": "req 后连续三次各等待合法 err，再无 work",
+          "observe": "cnt、重发次数及失败 ack",
+          "expect": "前两次 err 重发，第三次失败完成并清占用",
+          "defect": "初次发送误计入上限或等值边界晚一拍",
+          "counterexample": "第二次 err 改 work，走成功且不上报第三次错误"
+        }
+      ]
+    },
+    {
+      "id": "fifo",
+      "title": "FIFO",
+      "templates": [
+        {
+          "id": "fifo.empty-read",
+          "title": "空队列读请求",
+          "bindings": {
+            "D": "有效深度",
+            "q": "队列中按序事务",
+            "push": "入口握手",
+            "pop": "出口握手",
+            "empty": "空标志",
+            "ptr": "读写指针"
+          },
+          "requires": "D=4，空队列无旁路，pop 只能在有条目时 fire",
+          "stimulus": "复位后仅置读侧消费意愿两拍，随后 push 0x5C 并读取",
+          "observe": "empty、pop、ptr、q",
+          "expect": "头两拍 pop 不成立且读指针保持，随后消费 0x5C 一次",
+          "defect": "空读误移读指针或产生陈旧数据",
+          "counterexample": "先 push 再请求读，首个读意愿即接受"
+        },
+        {
+          "id": "fifo.full-replacement",
+          "title": "满状态同拍替换",
+          "bindings": {
+            "D": "有效深度",
+            "q": "队列中按序事务",
+            "push": "入口握手",
+            "pop": "出口握手",
+            "full": "满标志",
+            "n": "占用计数"
+          },
+          "requires": "D=4，契约允许满时同拍 pop 和 push",
+          "stimulus": "先 push A,B,C,D，满时同时 pop 并 push E，随后读空",
+          "observe": "full、n、两侧 fire、q",
+          "expect": "先出 A，n 保持 4，后续 B,C,D,E",
+          "defect": "full 无条件阻塞入口、同拍占用多加或多减",
+          "counterexample": "满时先 pop，下一拍再 push E，顺序相同"
+        },
+        {
+          "id": "fifo.empty-bypass",
+          "title": "空时零延迟旁路",
+          "bindings": {
+            "push": "入口握手",
+            "empty": "空标志",
+            "ptr": "读写指针"
+          },
+          "requires": "实际配置允许空时直通且下游 ready",
+          "stimulus": "empty=1 时同拍送 push 的 A 与读意愿，下一拍都撤销",
+          "observe": "两侧 fire、empty、ptr",
+          "expect": "同拍出 A，边沿后仍 empty，后续不会二次读 A",
+          "defect": "旁路同时保留条目或火掉旧存储",
+          "counterexample": "关读侧意愿，A 必须存入并在后续读出"
+        },
+        {
+          "id": "fifo.nonpower-wrap",
+          "title": "非幂二指针绕回",
+          "bindings": {
+            "D": "有效深度",
+            "push": "入口握手",
+            "pop": "出口握手",
+            "ptr": "读写指针",
+            "n": "占用计数"
+          },
+          "requires": "D=3，使用逻辑地址 0..2",
+          "stimulus": "push A,B,C，pop A,B，push D,E，随后清空",
+          "observe": "ptr、n、按拍 pop 值",
+          "expect": "第二阶段写绕回有效索引 0 和 1，最后出 C,D,E",
+          "defect": "按 2 的幂自然溢出而访问地址 3",
+          "counterexample": "把参数改为合法 D=4，继续填到该实际末址重复"
+        },
+        {
+          "id": "fifo.depth-one",
+          "title": "深度 1 的退化配置",
+          "bindings": {
+            "D": "有效深度",
+            "push": "入口握手",
+            "pop": "出口握手",
+            "full": "满标志",
+            "empty": "空标志",
+            "ptr": "读写指针",
+            "n": "占用计数"
+          },
+          "requires": "D=1 支持独立写读与同拍替换",
+          "stimulus": "push A，pop A 与 push B 同拍，接着 pop B",
+          "observe": "ptr 宽度、empty/full、n、pop 数据",
+          "expect": "ptr 始终指向 0，替换期间 n=1",
+          "defect": "clog2(1) 产生非法向量或单槽覆盖旧头",
+          "counterexample": "D=2 的单条操作可区分参数专属路径"
+        },
+        {
+          "id": "fifo.almost-watermark",
+          "title": "跨过阈值与同拍保持",
+          "bindings": {
+            "D": "有效深度",
+            "push": "入口握手",
+            "pop": "出口握手",
+            "full": "满标志",
+            "n": "占用计数"
+          },
+          "requires": "D=4，almost_full 定义为 n≥3",
+          "stimulus": "push 到 n=2，再 push 到 3，同拍 push/pop 保持 3，最后 pop 到 2",
+          "observe": "n、almost_full 变化拍",
+          "expect": "采样占用为 2,3,3,2 时部分满标志为 0,1,1,0",
+          "defect": "比较等值偏一或以单个事件更新阈值",
+          "counterexample": "在 n=2 同拍 push/pop，标志一直为 0"
+        }
+      ]
+    },
+    {
+      "id": "register",
+      "title": "寄存器与字段",
+      "templates": [
+        {
+          "id": "register.byte-enable",
+          "title": "部分字节写保留",
+          "bindings": {
+            "addr": "寄存器地址",
+            "wr": "写事务",
+            "rd": "读事务",
+            "be": "字节使能",
+            "val": "寄存器值"
+          },
+          "requires": "32 位小端 RW，只允许 be 选中 byte 更新",
+          "stimulus": "addr=0x20 初值 0x11223344，wr=0xAABBCCDD,be=0101，再 rd",
+          "observe": "val、读响应",
+          "expect": "读 0x11BB33DD",
+          "defect": "掩码端序反向或未选字节被清零",
+          "counterexample": "be=1111 读 0xAABBCCDD"
+        },
+        {
+          "id": "register.w1c-mask",
+          "title": "W1C 只清写一",
+          "bindings": {
+            "wr": "写事务",
+            "rd": "读事务",
+            "be": "字节使能",
+            "val": "寄存器值",
+            "set": "硬件置位",
+            "clr": "清零事件"
+          },
+          "requires": "低 8 位状态全为 W1C，无并发 set",
+          "stimulus": "val=0xA7，wr=0x26，be 选中低字节，再 rd",
+          "observe": "val、clr、低字节读回",
+          "expect": "0xA7 & ~0x26=0x81",
+          "defect": "把 W1C 当普通 RW 或对写 0 位也清零",
+          "counterexample": "be 不选低字节，val 仍为 0xA7"
+        },
+        {
+          "id": "register.read-clear",
+          "title": "读清状态只触发一次",
+          "bindings": {
+            "rd": "读事务",
+            "val": "寄存器值",
+            "clr": "清零事件"
+          },
+          "requires": "非破坏性预览允许，实际消费点定义为 rd 接受",
+          "stimulus": "val=5，保持读地址和请求三拍，前两拍接受屏蔽，第三拍接受，随后重读",
+          "observe": "首次 rd 响应、val、clr",
+          "expect": "第一次返回 5，接受后 val 清 0，下次读 0",
+          "defect": "地址命中或 valid 提前清状态",
+          "counterexample": "无 stall 的读，首次仍返回 5"
+        },
+        {
+          "id": "register.hardware-conflict",
+          "title": "硬件置位与软件清零",
+          "bindings": {
+            "wr": "写事务",
+            "rd": "读事务",
+            "val": "寄存器值",
+            "set": "硬件置位"
+          },
+          "requires": "同拍该位 set 优先于软件 W1C",
+          "stimulus": "val[2]=1，同边沿 wr=0x04 且 set[2]=1，随后 rd",
+          "observe": "val[2] 与清零状态",
+          "expect": "冲突后仍为 1",
+          "defect": "时序块内软件清操作后写抢占置位",
+          "counterexample": "撤掉 set 后同一 wr 应清零"
+        },
+        {
+          "id": "register.lock-until-reset",
+          "title": "锁定位后的配对写",
+          "bindings": {
+            "wr": "写事务",
+            "rd": "读事务",
+            "val": "寄存器值",
+            "lock": "写锁定状态"
+          },
+          "requires": "置 lock 后目标字段写被忽略，reset 清锁",
+          "stimulus": "wr 配置=0x12，置 lock，尝试 wr=0x34，rd，再 reset 后写 0x56",
+          "observe": "lock、val、拒绝状态",
+          "expect": "锁期间读 0x12，复位后接受 0x56",
+          "defect": "写保护只应用于整字写或锁复位错误",
+          "counterexample": "清锁前用同一写 0x34，得到 0x34"
+        },
+        {
+          "id": "register.reserved-ro",
+          "title": "保留位与只读字段",
+          "bindings": {
+            "wr": "写事务",
+            "rd": "读事务",
+            "val": "寄存器值"
+          },
+          "requires": "示例 [7:4] RO=0xA，[3:2] 保留为 0，[1:0] RW",
+          "stimulus": "wr=0xFF，随后 rd",
+          "observe": "val、未授权改写与可见响应",
+          "expect": "读到 0xA3，RO 源保持",
+          "defect": "把整字 mask 当 RW、保留位被保存",
+          "counterexample": "wr=0x02，读 0xA2"
+        }
+      ]
+    },
+    {
+      "id": "interrupt",
+      "title": "中断",
+      "templates": [
+        {
+          "id": "interrupt.masked-pending",
+          "title": "屏蔽期间捕获事件",
+          "bindings": {
+            "evt": "事件输入",
+            "pend": "中断挂起位",
+            "mask": "屏蔽位",
+            "irq": "中断远端可见输出"
+          },
+          "requires": "mask=1 仅屏蔽输出，仍锁存脉冲 evt",
+          "stimulus": "↑0 mask=1，↑1 evt[1]=1 单拍，↑2 保持屏蔽，↑3 解除",
+          "observe": "pend[1]、irq",
+          "expect": "↑1 后 pend=1，解除前 irq=0，解除后 irq=1",
+          "defect": "屏蔽错误放在捕获路径",
+          "counterexample": "始终解除屏蔽，事件后立即 irq"
+        },
+        {
+          "id": "interrupt.edge-coalesce",
+          "title": "同位事件合并",
+          "bindings": {
+            "evt": "事件输入",
+            "pend": "中断挂起位",
+            "irq": "中断远端可见输出",
+            "ack": "确认或 W1C"
+          },
+          "requires": "非计数型挂起位，未确认前重复事件允许合并",
+          "stimulus": "↑0、↑2 各来 evt[0]，↑4 ack[0]",
+          "observe": "pend、irq 和服务次数",
+          "expect": "两次事件维持单个 pend，↑4 清零",
+          "defect": "每拍触发独立中断或 ack 清错位",
+          "counterexample": "两次 evt 间 ack，每次独立挂起"
+        },
+        {
+          "id": "interrupt.ack-new-event",
+          "title": "清除与新事件同拍",
+          "bindings": {
+            "evt": "事件输入",
+            "pend": "中断挂起位",
+            "irq": "中断远端可见输出",
+            "ack": "确认或 W1C"
+          },
+          "requires": "evt 置位优先于软件 ack",
+          "stimulus": "预置 pend[2]=1，↑0 ack[2]=1 且 evt[2]=1",
+          "observe": "pend[2]、irq",
+          "expect": "↑0 之后仍挂起",
+          "defect": "clear 分支覆盖同时到来的新事件",
+          "counterexample": "同拍只 ack[2]，pend=0"
+        },
+        {
+          "id": "interrupt.level-repend",
+          "title": "电平源确认后重挂起",
+          "bindings": {
+            "pend": "中断挂起位",
+            "irq": "中断远端可见输出",
+            "ack": "确认或 W1C",
+            "level": "持续输入电平"
+          },
+          "requires": "level 保持高会按契约在下个采样点重置挂起",
+          "stimulus": "↑0..3 level[1]=1，↑1 ack[1]，↑4 level[1]=0 后再 ack",
+          "observe": "pend、irq、重置挂起边沿",
+          "expect": "高电平确认后会重挂起，低电平下确认后保持清",
+          "defect": "误按边沿采样导致持续电平丢失",
+          "counterexample": "level 在 ack 前去低，不重挂起"
+        },
+        {
+          "id": "interrupt.priority-service",
+          "title": "两个已挂起源服务",
+          "bindings": {
+            "evt": "事件输入",
+            "pend": "中断挂起位",
+            "mask": "屏蔽位",
+            "irq": "中断远端可见输出",
+            "ack": "确认或 W1C",
+            "prio": "中断源优先级"
+          },
+          "requires": "prio 2 高于 0，确认只服务被选源",
+          "stimulus": "同拍 evt[0]=evt[2]=1，然后连续发两次 claim/ack",
+          "observe": "claim ID、pend、irq",
+          "expect": "依次服务 2、0，期间低优先级来源保留",
+          "defect": "全局清 pending 或编码器次序反转",
+          "counterexample": "先 mask 2，首个可服务 ID 为 0"
+        },
+        {
+          "id": "interrupt.multi-bit-clear",
+          "title": "确认多个源时隔离未选位",
+          "bindings": {
+            "pend": "中断挂起位",
+            "irq": "中断远端可见输出",
+            "ack": "确认或 W1C"
+          },
+          "requires": "向量 W1C，ack 对每个启用 bit 生效",
+          "stimulus": "pend=4'b1110，ack=4'b1010",
+          "observe": "pend 和聚合 irq",
+          "expect": "pend=4'b0100，仍有 irq",
+          "defect": "优先编码只清一位或写所有位清零",
+          "counterexample": "ack=4'b1110，聚合 irq 清零"
+        }
+      ]
+    },
+    {
+      "id": "reset",
+      "title": "复位",
+      "templates": [
+        {
+          "id": "reset.reset-idle",
+          "title": "空闲时寄存器初值",
+          "bindings": {
+            "rst": "相关有效复位",
+            "state": "复位和活动状态",
+            "out": "接口完成或数据",
+            "cfg": "配置",
+            "clk": "目标时钟"
+          },
+          "requires": "同步或异步复位类型已确认，reset 数据字段有规定",
+          "stimulus": "先写 cfg=0x35，相隔两拍断言 rst，按规范采样再释放并读回",
+          "observe": "cfg、state、out valid",
+          "expect": "cfg 与状态处于各自复位值，释放前无传输",
+          "defect": "漏复位配置或错误复位极性",
+          "counterexample": "只停止 clk 或关闭 enable 不断言 rst，写入状态应保留"
+        },
+        {
+          "id": "reset.reset-during-stall",
+          "title": "阻塞输出遇复位",
+          "bindings": {
+            "rst": "相关有效复位",
+            "in": "输入事件",
+            "out": "接口完成或数据"
+          },
+          "requires": "事务清空策略允许 reset 丢弃，reset 期间 valid 语义已定义",
+          "stimulus": "送 in=A，令 out ready=0 至 A 暂停，断言 rst 后释放，重新允许 out",
+          "observe": "out valid、完成身份及资源状态",
+          "expect": "A 不从新代次完成，后续 B 正常",
+          "defect": "valid 寄存器未复位使旧数据泄漏",
+          "counterexample": "保留相同 stall 但无 rst，A 必须传输"
+        },
+        {
+          "id": "reset.sync-release",
+          "title": "释放要经同步级",
+          "bindings": {
+            "rst": "相关有效复位",
+            "in": "输入事件",
+            "clk": "目标时钟"
+          },
+          "requires": "目标域使用 2 级同步释放，观察各级和门控",
+          "stimulus": "两个目的 clk 边沿之间释放 rst，接下来在每个目的边沿给可保持 in",
+          "observe": "同步级及首次 in 接受",
+          "expect": "释放沿按两级次序传播，开始接受遵守项目采样约定",
+          "defect": "原始异步释放信号绕开同步级",
+          "counterexample": "保持 rst 跨越两个边沿，所有级保持复位"
+        },
+        {
+          "id": "reset.reset-over-write",
+          "title": "复位优先于更新",
+          "bindings": {
+            "rst": "相关有效复位",
+            "cfg": "配置",
+            "clk": "目标时钟"
+          },
+          "requires": "该同步状态寄存器优先 reset",
+          "stimulus": "配置活动时同一 clk 边沿给 rst 和合法写 cfg=0x55",
+          "observe": "cfg、写应答、外部接受",
+          "expect": "被 reset 覆盖的状态为 reset 值，写应答依接口复位契约",
+          "defect": "enable 包裹 rst 或更新 NBA 覆盖",
+          "counterexample": "把写移到释放后第一个允许边沿，保存 0x55"
+        },
+        {
+          "id": "reset.local-domain-reset",
+          "title": "单域复位保留资源契约",
+          "bindings": {
+            "rst": "相关有效复位",
+            "cfg": "配置",
+            "epoch": "复位代次"
+          },
+          "requires": "只复位 A 域，B 域有保持状态及明确失联处理",
+          "stimulus": "B 写 cfg=0x12，A 接受事务 X 后独立 rst，B 继续运行，A 重新送 Y",
+          "observe": "B cfg、A epoch、跨域完成 ID",
+          "expect": "B cfg 保留，X 按失联规则处理，Y 仅归属新 epoch",
+          "defect": "误将局部 reset 拉到 B 或让 X 串代",
+          "counterexample": "执行全局 reset 时，B cfg 恢复全局默认"
+        },
+        {
+          "id": "reset.data-unreset-valid-reset",
+          "title": "无复位数据的屏蔽",
+          "bindings": {
+            "in": "输入事件",
+            "out": "接口完成或数据"
+          },
+          "requires": "out 数据未复位允许，复位后 valid 必须 0",
+          "stimulus": "上电时数据未知，保持 in 空闲两拍，再送已知 0xA1",
+          "observe": "out valid、可见握手和有效载荷",
+          "expect": "前两拍无 out 完成，首个有效载荷全已知且为 0xA1",
+          "defect": "未初始化数据通过错误 valid 暴露",
+          "counterexample": "激励首拍接受合法新数据，观察相应输出有效窗口"
+        }
+      ]
+    },
+    {
+      "id": "cancel-recovery",
+      "title": "取消与恢复",
+      "templates": [
+        {
+          "id": "cancel-recovery.cancel-before-commit",
+          "title": "提交前取消",
+          "bindings": {
+            "req": "已接受请求",
+            "tag": "事务标识",
+            "kill": "取消事件",
+            "commit": "不可回退提交点",
+            "ack": "完成应答"
+          },
+          "requires": "请求在 commit 前可取消，资源要归还",
+          "stimulus": "↑0 接受 req=(tag=2,data=0x37)，↑1 kill tag=2，若未取消则 ↑2 commit",
+          "observe": "ack、目标副作用及资源计数",
+          "expect": "取消应答按契约出现，目标不修改，资源归还",
+          "defect": "数据路径保留有效位或资源只在成功应答释放",
+          "counterexample": "将 kill 放在已提交之后，验证规定的晚取消应答"
+        },
+        {
+          "id": "cancel-recovery.precise-flush",
+          "title": "分支回滚丢弃年轻事务",
+          "bindings": {
+            "commit": "不可回退提交点",
+            "flush": "批量清空",
+            "ack": "完成应答"
+          },
+          "requires": "按序号选择性 flush，保留分界及更老事务",
+          "stimulus": "接受序号 4,5,6 并阻塞输出，在 5 触发 flush 更年轻事务，然后解除",
+          "observe": "commit 序列、队列头尾、ack",
+          "expect": "4 和 5 各完成一次，6 无提交",
+          "defect": "边界比较使用 >= 或只清队列尾一项",
+          "counterexample": "把分界移到 6，无事务因此被丢弃"
+        },
+        {
+          "id": "cancel-recovery.late-stale",
+          "title": "取消后同 ID 复用",
+          "bindings": {
+            "req": "已接受请求",
+            "tag": "事务标识",
+            "kill": "取消事件",
+            "ack": "完成应答",
+            "epoch": "代次"
+          },
+          "requires": "下游可在 kill 后迟到响应，匹配包含 epoch",
+          "stimulus": "req tag=3,epoch=0 接受后 kill，重用 tag=3,epoch=1，先给旧响应 0x27 后给新响应 0x98",
+          "observe": "匹配项、ack、释放时点",
+          "expect": "新事务只用 0x98，旧响应不释放新占用",
+          "defect": "仅比较 tag 使迟到响应完成错事务",
+          "counterexample": "延迟 tag 复用到旧响应被消费以后"
+        },
+        {
+          "id": "cancel-recovery.rollback-partial",
+          "title": "故障恢复撤回临时修改",
+          "bindings": {
+            "req": "已接受请求",
+            "ack": "完成应答",
+            "err": "异常状态"
+          },
+          "requires": "接口承诺原子事务，成功前临时缓存不可见",
+          "stimulus": "对初值 0x11 的目标发 req，暂存 0x2A 后报 err，随后独立读取",
+          "observe": "目标可见值、暂存 valid、错误 ack",
+          "expect": "读仍为 0x11，资源归还且只报一次错误",
+          "defect": "失败路径发布部分写入或漏清 shadow",
+          "counterexample": "无 err 时提交后读到 0x2A"
+        },
+        {
+          "id": "cancel-recovery.retry-new-credit",
+          "title": "重试不重复扣额度",
+          "bindings": {
+            "req": "已接受请求",
+            "tag": "事务标识",
+            "ack": "完成应答",
+            "err": "异常状态"
+          },
+          "requires": "可重试错误消耗同一事务额度，成功时归还",
+          "stimulus": "初始 credit=2，接受 req tag=6，返回一次可重试 err，再成功",
+          "observe": "各阶段 credit、req 重发和 ack",
+          "expect": "接受后 1，重试时保持 1，完成后恢复 2",
+          "defect": "重发走首发分支重复扣减",
+          "counterexample": "直接成功，仍从 2 到 1 再到 2"
+        },
+        {
+          "id": "cancel-recovery.flush-while-stalled",
+          "title": "已暴露未提交项的撤销",
+          "bindings": {
+            "req": "已接受请求",
+            "flush": "批量清空",
+            "epoch": "代次"
+          },
+          "requires": "协议明确允许 flush 撤销阻塞 valid，并定义 epoch 或取消握手",
+          "stimulus": "out 持有 req A 且 ready=0，↑1 flush，↑2 下游允许接收，随后送 B",
+          "observe": "输出有效、握手、取消侧带",
+          "expect": "A 不产生成功提交，B 后续唯一完成",
+          "defect": "只清输入状态而输出 skid 残留",
+          "counterexample": "去掉 flush，释放 ready 后应接收 A"
+        }
+      ]
+    },
+    {
+      "id": "arbitration",
+      "title": "仲裁",
+      "templates": [
+        {
+          "id": "arbitration.round-robin",
+          "title": "持续竞争轮询",
+          "bindings": {
+            "req": "请求位图",
+            "grant": "授权位图",
+            "beat": "实际接受拍",
+            "rr": "轮询指针"
+          },
+          "requires": "三个请求方，rr 复位从 0 开始，按接受轮转",
+          "stimulus": "req=3'b111 持续 6 个可接受拍",
+          "observe": "grant、beat、rr",
+          "expect": "接受顺序 0,1,2,0,1,2",
+          "defect": "指针推进错误或只在无请求时轮转",
+          "counterexample": "屏蔽请求者 1，接受顺序 0,2 交替"
+        },
+        {
+          "id": "arbitration.grant-freeze",
+          "title": "背压暂停轮询",
+          "bindings": {
+            "req": "请求位图",
+            "grant": "授权位图",
+            "beat": "实际接受拍",
+            "rr": "轮询指针"
+          },
+          "requires": "无 beat 时应保持授权和 rr",
+          "stimulus": "req=3'b111，先阻塞接受三拍，再连续允许三拍",
+          "observe": "grant、rr、beat",
+          "expect": "阻塞中保持同项，释放后按 0,1,2 接受",
+          "defect": "以 grant 或时钟而非接受推进 rr",
+          "counterexample": "始终允许接受，首笔仍由 0 获得"
+        },
+        {
+          "id": "arbitration.strict-priority",
+          "title": "固定优先级同拍请求",
+          "bindings": {
+            "req": "请求位图",
+            "grant": "授权位图",
+            "owner": "占用者",
+            "prio": "优先级配置"
+          },
+          "requires": "prio 为 2>1>0，单请求可用",
+          "stimulus": "req=3'b111 后先撤 2 再撤 1",
+          "observe": "grant、owner",
+          "expect": "依序分配 2,1,0",
+          "defect": "从最低 bit 优先扫描或错误优先表",
+          "counterexample": "仅 req[0]=1，即使优先级低也获授权"
+        },
+        {
+          "id": "arbitration.skip-holes",
+          "title": "轮询跨过空洞和绕回",
+          "bindings": {
+            "req": "请求位图",
+            "grant": "授权位图",
+            "rr": "轮询指针"
+          },
+          "requires": "四个端口，rr 轮转起点已到 2",
+          "stimulus": "req=4'b0011 连续可接受 3 拍",
+          "observe": "grant、rr 和已接受者",
+          "expect": "获得 0,1,0，不产生无效空拍",
+          "defect": "忽略低索引绕回或指针非匹配时空转",
+          "counterexample": "加入 req[3] 后首笔变为 3"
+        },
+        {
+          "id": "arbitration.burst-lock",
+          "title": "多拍锁定到接受末拍",
+          "bindings": {
+            "owner": "占用者",
+            "beat": "实际接受拍",
+            "lock": "多拍锁"
+          },
+          "requires": "授权在 burst 中锁 owner，末拍握手后释放",
+          "stimulus": "0 开始 3 拍 burst，1 在第 2 拍申请，最后一拍阻塞两拍再接受",
+          "observe": "owner、lock、各拍 beat",
+          "expect": "阻塞末拍仍属于 0，末拍真正接受后 1 获授权",
+          "defect": "看到 last 即提前释放或错误抢占",
+          "counterexample": "将 burst 长度设为 1，第一拍后可切换"
+        },
+        {
+          "id": "arbitration.cancel-grant",
+          "title": "撤销空占用",
+          "bindings": {
+            "req": "请求位图",
+            "grant": "授权位图",
+            "owner": "占用者",
+            "beat": "实际接受拍"
+          },
+          "requires": "规范允许未接受方撤 req，仲裁器需释放并改选",
+          "stimulus": "0 获 grant 且无 beat，随后撤 req[0]，1 保持请求",
+          "observe": "grant、owner、首个 beat",
+          "expect": "首个接受给 1，0 不消耗配额",
+          "defect": "持有无效 owner 导致死锁",
+          "counterexample": "0 保持合法请求到 beat，授权按常规持有"
+        }
+      ]
+    },
+    {
+      "id": "pipeline",
+      "title": "流水线",
+      "templates": [
+        {
+          "id": "pipeline.bubble-propagation",
+          "title": "气泡只对应一空拍",
+          "bindings": {
+            "v": "逐级有效位",
+            "data": "载荷",
+            "id": "事务身份",
+            "stall": "阻塞使能",
+            "out": "完成或提交"
+          },
+          "requires": "无 stall 固定 3 拍，从输入接受后 3 拍见 out",
+          "stimulus": "↑0 输入 A，↑1 空，↑2 输入 B",
+          "observe": "逐级 v、out id",
+          "expect": "↑3 出 A，↑4 无有效，↑5 出 B",
+          "defect": "v 与 data 分开推进导致气泡吞笔",
+          "counterexample": "↑1 加入 C，↑4 应出 C"
+        },
+        {
+          "id": "pipeline.stall-exact",
+          "title": "单级停顿保序",
+          "bindings": {
+            "stage": "流水级",
+            "v": "逐级有效位",
+            "data": "载荷",
+            "id": "事务身份",
+            "stall": "阻塞使能",
+            "out": "完成或提交"
+          },
+          "requires": "弹性 3 级，输出可在最后一级阻塞",
+          "stimulus": "A、B、C 连续输入后让 out stall 两拍，再放行",
+          "observe": "各 stage v,data、out id",
+          "expect": "已接受 A,B,C 依序各一次，暂停处数据保持",
+          "defect": "每级使能不同步或有效位覆盖头",
+          "counterexample": "无 stall 时三个事务仍按序且更早完成"
+        },
+        {
+          "id": "pipeline.freeze-forward",
+          "title": "停顿期间旁路选择保持",
+          "bindings": {
+            "stage": "流水级",
+            "data": "载荷",
+            "id": "事务身份",
+            "stall": "阻塞使能",
+            "out": "完成或提交"
+          },
+          "requires": "消费者等待时已选转发数据须与该 id 对齐",
+          "stimulus": "生产者 id=4 值 7，消费者读取，随后消费者 stall 一拍且 id=5 值 9 到达",
+          "observe": "stage 转发选择、data、消费者 out",
+          "expect": "消费者得到 7",
+          "defect": "旁路实时选择后续生产者导致数据错配",
+          "counterexample": "撤 stall 时同样得到 7"
+        },
+        {
+          "id": "pipeline.kill-bubble",
+          "title": "清除中间级年轻事务",
+          "bindings": {
+            "stage": "流水级",
+            "v": "逐级有效位",
+            "id": "事务身份",
+            "kill": "有效位清除",
+            "out": "完成或提交"
+          },
+          "requires": "选择性 kill 仅影响已定位 id",
+          "stimulus": "令 stage2=A、stage1=B、stage0=C，kill B，随后全部前进",
+          "observe": "逐级 v、out id",
+          "expect": "A 和 C 完成且 B 对应位置成为气泡",
+          "defect": "清错 stage 或只清数据不清 v",
+          "counterexample": "kill 不存在的 id，A,B,C 均保留"
+        },
+        {
+          "id": "pipeline.bypass-raw",
+          "title": "同拍写回和读取转发",
+          "bindings": {
+            "out": "完成或提交"
+          },
+          "requires": "RAW 契约要求同拍读取看到旧排序中已写回的新值",
+          "stimulus": "初值 r3=4，A 在写回拍置 r3=9，B 同拍接受读 r3",
+          "observe": "B 的旁路值、out",
+          "expect": "B 得 9",
+          "defect": "读取先取旧文件且缺写回旁路",
+          "counterexample": "将 B 延后一拍读取，仍得 9"
+        },
+        {
+          "id": "pipeline.multicycle-join",
+          "title": "不同延迟结果配对",
+          "bindings": {
+            "stage": "流水级",
+            "id": "事务身份",
+            "out": "完成或提交"
+          },
+          "requires": "两执行路径允许不同延迟，合成按 id",
+          "stimulus": "连续接受 A=(x=3,y=4) 与 B=(x=5,y=6)，让 A 的慢路在 B 快路后到达",
+          "observe": "各 stage id、join 数据、out",
+          "expect": "A 只组合自身 3,4，B 只组合 5,6",
+          "defect": "按到达次序跨 ID 组对",
+          "counterexample": "用相同路径延迟重复，仍按 id 正确组对"
+        }
+      ]
+    },
+    {
+      "id": "mode-config",
+      "title": "模式与配置",
+      "templates": [
+        {
+          "id": "mode-config.config-snapshot",
+          "title": "事务配置冻结",
+          "bindings": {
+            "cfg": "活动配置寄存器",
+            "wr": "配置写",
+            "op": "输入事务或操作",
+            "out": "接口可见结果"
+          },
+          "requires": "cfg 在 op 接受边沿取样，模式 0 恒等、1 取反，数据 8 位",
+          "stimulus": "cfg=0 接受 op=0x35，处理期间 wr cfg=1，完成后再接受同值",
+          "observe": "两笔 op 的取样 cfg 与 out",
+          "expect": "第一笔 0x35，第二笔 0xCA",
+          "defect": "实时读取 cfg 使处理中事务切换模式",
+          "counterexample": "两笔间无写，两笔均为 0x35"
+        },
+        {
+          "id": "mode-config.atomic-shadow",
+          "title": "多字段原子激活",
+          "bindings": {
+            "cfg": "活动配置寄存器",
+            "shadow": "待提交配置",
+            "apply": "激活配置事件"
+          },
+          "requires": "两个字段 shadow 分写，apply 让整组同时生效",
+          "stimulus": "cfg=(base=0x40,len=4)，写 shadow base=0x80，接一笔，再写 len=8 且 apply，再接一笔",
+          "observe": "活动 base/len、事务使用字段",
+          "expect": "先 (0x40,4)，后 (0x80,8)",
+          "defect": "影子字段部分即时可见",
+          "counterexample": "只有 apply 无 shadow 更新，活动配置不变"
+        },
+        {
+          "id": "mode-config.write-while-busy",
+          "title": "忙时禁止重配",
+          "bindings": {
+            "cfg": "活动配置寄存器",
+            "wr": "配置写",
+            "busy": "事务忙状态"
+          },
+          "requires": "busy 期间 wr 应按接口拒绝，活动配置保留",
+          "stimulus": "cfg=2，接受长事务令 busy=1，尝试 wr 5，完成后读配置，再写 5",
+          "observe": "写应答、cfg、活动事务及后续行为",
+          "expect": "忙时返回规定拒绝且读 2，空闲写后读 5",
+          "defect": "只检查写命令地址而漏 busy 门控",
+          "counterexample": "把同一次写移到 idle，正常生效"
+        },
+        {
+          "id": "mode-config.mode-drain",
+          "title": "换模式等待排空",
+          "bindings": {
+            "cfg": "活动配置寄存器"
+          },
+          "requires": "切换需等待所有旧模式事务完成",
+          "stimulus": "在 cfg=0 接受 A,B，阻塞最后输出，发 cfg=1 切换请求，再释放输出并送 C",
+          "observe": "切换确认、A/B/C 取样 cfg",
+          "expect": "A,B 均用 0，只有排空后 C 用 1",
+          "defect": "只看入口空而忽略末级在途",
+          "counterexample": "空闲请求切换，立即或在规定延迟内激活"
+        },
+        {
+          "id": "mode-config.same-edge-apply",
+          "title": "同拍配置更新和接受",
+          "bindings": {
+            "cfg": "活动配置寄存器",
+            "wr": "配置写",
+            "op": "输入事务或操作",
+            "out": "接口可见结果"
+          },
+          "requires": "规范规定同拍 op 采旧 cfg，新值下一拍可用",
+          "stimulus": "cfg=0，↑0 wr cfg=1 且接受 A=0x30，↑1 接受 B=0x30",
+          "observe": "A、B 取样 cfg、out",
+          "expect": "A 用 0，B 用 1",
+          "defect": "组合旁路使同拍 op 偷看新值",
+          "counterexample": "将 A 向后一拍移动，则用 1"
+        },
+        {
+          "id": "mode-config.priority-select",
+          "title": "组合模式位有明确优先级",
+          "bindings": {
+            "cfg": "活动配置寄存器",
+            "op": "输入事务或操作",
+            "out": "接口可见结果"
+          },
+          "requires": "两个使能可同时打开，模式 bit1 优先于 bit0，定义 bit1 取反、bit0 置 0",
+          "stimulus": "设 cfg=2'b11，送 op=0x37",
+          "observe": "mux 选择和 out",
+          "expect": "out=0xC8",
+          "defect": "各位独立 if 导致低优先覆盖或执行组合模式",
+          "counterexample": "cfg=01，out=0"
+        }
+      ]
+    },
+    {
+      "id": "memory",
+      "title": "存储器",
+      "templates": [
+        {
+          "id": "memory.read-after-write",
+          "title": "写后读可见性",
+          "bindings": {
+            "addr": "访问地址",
+            "wr": "写使能或事务",
+            "rd": "读使能或事务",
+            "data": "数据",
+            "out": "读结果"
+          },
+          "requires": "独立读写边沿，wr 接受后下一拍 rd 可见",
+          "stimulus": "↑0 wr addr=0x12,data=0x6C，↑1 rd 同址",
+          "observe": "写采样、rd out",
+          "expect": "规定延迟后返回 0x6C",
+          "defect": "读地址或写使能滞后一拍",
+          "counterexample": "↑1 rd 另址，仍为该址已证初值"
+        },
+        {
+          "id": "memory.write-first-collision",
+          "title": "同址冲突呈新数据",
+          "bindings": {
+            "addr": "访问地址",
+            "wr": "写使能或事务",
+            "rd": "读使能或事务",
+            "out": "读结果"
+          },
+          "requires": "单口或双口已规定同拍同址 write-first",
+          "stimulus": "addr=3 旧值 0x49，同边沿 wr 0xB2 且 rd addr=3",
+          "observe": "宏配置、rd out 与随后读",
+          "expect": "两次读均返回 0xB2",
+          "defect": "错误选 read-first 或只旁路低位",
+          "counterexample": "改 rd addr=4，返回该址原值"
+        },
+        {
+          "id": "memory.partial-collision",
+          "title": "部分写同址合并",
+          "bindings": {
+            "addr": "访问地址",
+            "wr": "写使能或事务",
+            "rd": "读使能或事务",
+            "be": "字节掩码",
+            "data": "数据",
+            "out": "读结果"
+          },
+          "requires": "合同规定同拍同址读见已合并的新字",
+          "stimulus": "addr=0x10 旧值 0x11223344，同时 rd 与 wr data=0xC0D0E0F0,be=1010",
+          "observe": "rd out 及稍后读回",
+          "expect": "两次均为 0xC022E044",
+          "defect": "旁路整字覆盖未写字节或掩码端序错误",
+          "counterexample": "be=0000，读仍为 0x11223344"
+        },
+        {
+          "id": "memory.bank-distinct",
+          "title": "同索引不同 bank 隔离",
+          "bindings": {
+            "addr": "访问地址",
+            "wr": "写使能或事务",
+            "rd": "读使能或事务",
+            "out": "读结果",
+            "bank": "目标存储体"
+          },
+          "requires": "示例 addr[4] 分 bank，低四位为索引",
+          "stimulus": "wr 0x03=0x3A，wr 0x13=0xC7，再依序 rd 两址",
+          "observe": "bank 选择及 out",
+          "expect": "分别返回 0x3A、0xC7",
+          "defect": "忽略 bank 位或返回 mux select 与读地址错拍",
+          "counterexample": "先对 0x03 重写再读 0x13，后者保持 0xC7"
+        },
+        {
+          "id": "memory.ecc-single-bit",
+          "title": "单比特纠正与事件",
+          "bindings": {
+            "addr": "访问地址",
+            "wr": "写使能或事务",
+            "rd": "读使能或事务",
+            "data": "数据",
+            "ecc": "纠错及综合征",
+            "out": "读结果"
+          },
+          "requires": "明确 ECC 假设允许注入，可纠正一个数据位",
+          "stimulus": "wr addr=2,data=0xA6，按故障模型翻转存储 bit3 后 rd",
+          "observe": "ecc 状态、out、可选回写",
+          "expect": "纠正后读值 0xA6，单错状态符合契约",
+          "defect": "综合征映射错字节或数据未用纠正值",
+          "counterexample": "无故障读仍为 0xA6 且无可纠正报告"
+        },
+        {
+          "id": "memory.dual-port-isolation",
+          "title": "双口不同址同拍并行",
+          "bindings": {
+            "addr": "访问地址",
+            "wr": "写使能或事务",
+            "data": "数据",
+            "out": "读结果"
+          },
+          "requires": "两个端口允许同时 wr 不同 addr",
+          "stimulus": "P0 写 addr=5,data=0x53，P1 同边沿写 addr=6,data=0xA2，双口交换读",
+          "observe": "两端接受事件及 out",
+          "expect": "P0 读 0xA2，P1 读 0x53",
+          "defect": "全局写仲裁无声丢掉一个合法写口",
+          "counterexample": "将 P1 写移到下一拍，两处读值仍相同"
+        }
+      ]
+    },
+    {
+      "id": "bus",
+      "title": "总线接口",
+      "templates": [
+        {
+          "id": "bus.incr-boundary",
+          "title": "递增突发字节步长",
+          "bindings": {
+            "addr": "字节地址",
+            "len": "事务拍数",
+            "last": "拆包或突发末拍",
+            "wr": "写通道"
+          },
+          "requires": "32 位总线，示例 4 字节/拍的递增 burst，地址无跨界限制问题",
+          "stimulus": "addr=0x20、len=3，提交三笔不同 wr 数据",
+          "observe": "每拍实际 addr、last、目标数据",
+          "expect": "访问 0x20,0x24,0x28，last 仅第三拍",
+          "defect": "地址按拍数加 1 或长度偏一",
+          "counterexample": "len=1 仅 0x20，首拍亦为末拍"
+        },
+        {
+          "id": "bus.write-split",
+          "title": "地址与数据任意合法先后",
+          "bindings": {
+            "addr": "字节地址",
+            "wid": "写事务标识",
+            "resp": "响应",
+            "wr": "写通道"
+          },
+          "requires": "总线契约允许 wr 数据在地址前到，桥需保持或施加回压",
+          "stimulus": "↑0 送 data=0xD3，↑2 送 addr=0x54,wid=2，随后等待 resp",
+          "observe": "两通道接受与绑定、wr 目的、resp",
+          "expect": "已接受数据只写 0x54 一次，应答对应 wid=2",
+          "defect": "数据提前被丢失或错误绑定其他地址",
+          "counterexample": "交换合法到达次序，目标与应答一致"
+        },
+        {
+          "id": "bus.error-decode",
+          "title": "未映射地址返回错误",
+          "bindings": {
+            "addr": "字节地址",
+            "rid": "读事务标识",
+            "resp": "响应",
+            "rd": "读通道"
+          },
+          "requires": "读 0x8000 处无映射，接口规定返回解码错误",
+          "stimulus": "rd addr=0x8000,rid=7，随后合法 rd 0x0040,rid=8",
+          "observe": "目标片选、resp、rid",
+          "expect": "前笔唯一错误且无目标副作用，后笔正常",
+          "defect": "默认译码误命中 0 地址或错误后堵塞",
+          "counterexample": "将首地址改到映射区并期待成功"
+        },
+        {
+          "id": "bus.narrow-lanes",
+          "title": "窄访问字节选通",
+          "bindings": {
+            "addr": "字节地址",
+            "strb": "字节写使能",
+            "wr": "写通道"
+          },
+          "requires": "32 位总线，地址 0x101 处允许 1 byte 写，小端",
+          "stimulus": "目标字初值 0x10203040，addr=0x101,wr data=0x0000A500,strb=0010，再读字",
+          "observe": "字节地址及 readback",
+          "expect": "目标字变 0x1020A540",
+          "defect": "按字对齐后忽略 strb 或窄数据二次移位",
+          "counterexample": "改 addr=0x100,strb=0001,data=0xA5，结果 0x102030A5"
+        },
+        {
+          "id": "bus.last-backpressure",
+          "title": "末拍握手延迟",
+          "bindings": {
+            "len": "事务拍数",
+            "resp": "响应",
+            "last": "拆包或突发末拍"
+          },
+          "requires": "带 last 的 burst 在目的端接受末拍才完成",
+          "stimulus": "len=2，首次正常，第二拍 last=1 且 ready=0 持续 3 拍，再允许",
+          "observe": "last 与数据稳定、resp 时序",
+          "expect": "末拍接受前无完成，接受后只产生一次 resp",
+          "defect": "在呈现 last 时即产生响应或重复计数",
+          "counterexample": "无背压时末拍呈现和接受同拍"
+        },
+        {
+          "id": "bus.response-order",
+          "title": "合法不同 ID 乱序",
+          "bindings": {
+            "addr": "字节地址",
+            "rid": "读事务标识",
+            "resp": "响应",
+            "rd": "读通道"
+          },
+          "requires": "读接口允许不同 rid 乱序，返回路由按 rid",
+          "stimulus": "依次接受 rd (rid=1,addr=0x20)、(rid=2,addr=0x40)，从第二目标先返 0x99，再返 0x22",
+          "observe": "resp 路由、rid、数据",
+          "expect": "先 (2,0x99)，再 (1,0x22)",
+          "defect": "FIFO 头绑定导致数据或 ID 对调",
+          "counterexample": "改为同 ID 并使用要求同序的合法下游顺序"
+        }
+      ]
+    },
+    {
+      "id": "dma",
+      "title": "DMA",
+      "templates": [
+        {
+          "id": "dma.zero-length",
+          "title": "零字节描述符",
+          "bindings": {
+            "desc": "描述符及身份",
+            "src": "源地址",
+            "dst": "目的地址",
+            "n": "字节长度",
+            "rd": "读取动作",
+            "wr": "写入动作",
+            "done": "描述符完成"
+          },
+          "requires": "规范允许零长度无内存操作，并完成一次",
+          "stimulus": "提交 desc=1,src=0x100,dst=0x200,n=0",
+          "observe": "rd、wr、done 及活动状态",
+          "expect": "无读写，done 对 desc=1 一次",
+          "defect": "长度减一处下溢产生满长传输",
+          "counterexample": "n=1 恰复制一个字节"
+        },
+        {
+          "id": "dma.tail-byte-mask",
+          "title": "非整拍尾部掩码",
+          "bindings": {
+            "src": "源地址",
+            "dst": "目的地址",
+            "n": "字节长度",
+            "wr": "写入动作"
+          },
+          "requires": "4 byte 数据拍，地址对齐，复制 n 字节",
+          "stimulus": "src 的 0x100..0x107 是 11..88（hex），dst=0x200 已填 EE，n=6",
+          "observe": "wr addr、byte enable、最终 8 字节",
+          "expect": "目标为 11,22,33,44,55,66,EE,EE",
+          "defect": "最后掩码多一字节或从高 lane 开始",
+          "counterexample": "n=8，八个字节均复制"
+        },
+        {
+          "id": "dma.unaligned-copy",
+          "title": "不同对齐偏移搬运",
+          "bindings": {
+            "src": "源地址",
+            "dst": "目的地址",
+            "n": "字节长度",
+            "rd": "读取动作",
+            "wr": "写入动作"
+          },
+          "requires": "规范允许 src 和 dst 字节不对齐，4 byte 拍",
+          "stimulus": "src=0x101,dst=0x202,n=5，源字节为 12,34,56,78,9A（hex），周边目标置 FF",
+          "observe": "rd 对齐、wr 掩码、目标内存",
+          "expect": "0x202..0x206 顺序等于源，0x201 与 0x207 保持 FF",
+          "defect": "去头移位或跨拍拼接按同偏移假设出错",
+          "counterexample": "让 src=0x102,dst=0x202，使两者偏移一致"
+        },
+        {
+          "id": "dma.split-page",
+          "title": "跨边界描述符拆分",
+          "bindings": {
+            "src": "源地址",
+            "dst": "目的地址",
+            "n": "字节长度",
+            "rd": "读取动作",
+            "wr": "写入动作"
+          },
+          "requires": "接口每笔 burst 不跨 0x1000 边界，DMA 可跨页复制",
+          "stimulus": "src=0x0FF8,dst=0x2000,n=16，4 byte 拍",
+          "observe": "rd burst 起址和拍数、wr 内容",
+          "expect": "源读覆盖 0x0FF8..0x1007，边界两侧各 8 字节且无跨页 burst",
+          "defect": "分段长度以整描述符代入或重复首头",
+          "counterexample": "src=0x0FF0，全部 16 字节在页内"
+        },
+        {
+          "id": "dma.wait-write-response",
+          "title": "DMA 完成等待写响应",
+          "bindings": {
+            "desc": "描述符及身份",
+            "n": "字节长度",
+            "wr": "写入动作",
+            "resp": "下游完成或错误",
+            "done": "描述符完成"
+          },
+          "requires": "done 表示已提交，下游 resp 是提交依据",
+          "stimulus": "送 n=4 的 desc=5，最后 wr 数据在 ↑4 接受，resp 在 ↑8 才成功",
+          "observe": "done 时点、desc 活跃与状态",
+          "expect": "↑8 的响应前不报告成功，随后只一次",
+          "defect": "尾拍握手提前发完成",
+          "counterexample": "让 resp 同拍或在最早合法时刻返回，done 随响应"
+        },
+        {
+          "id": "dma.stop-on-error",
+          "title": "描述符链出错停止策略",
+          "bindings": {
+            "desc": "描述符及身份",
+            "rd": "读取动作",
+            "wr": "写入动作",
+            "resp": "下游完成或错误"
+          },
+          "requires": "合同规定写错误停止链且释放当前资源",
+          "stimulus": "连续排队 desc 4、5，在 desc 4 第 2 拍后返不可重试 resp，软件清错并重新提交",
+          "observe": "后续 rd/wr、错误 desc ID、资源和恢复",
+          "expect": "5 不在错误停机后自动开始，重启后按规范接收",
+          "defect": "错误只置标志未阻断发下一条或资源泄漏",
+          "counterexample": "把 resp 改成功，队列可继续运行"
+        }
+      ]
+    },
+    {
+      "id": "outstanding",
+      "title": "在途事务",
+      "templates": [
+        {
+          "id": "outstanding.id-lookup",
+          "title": "按 ID 匹配乱序返回",
+          "bindings": {
+            "tag": "事务标识",
+            "req": "请求接受",
+            "resp": "响应",
+            "credit": "在途容量与信用",
+            "slot": "待办表槽位",
+            "O": "最大在途数量"
+          },
+          "requires": "O≥2，不同 tag 允许乱序",
+          "stimulus": "接受 req (tag=3,addr=0x10),(tag=7,addr=0x20)，先给 resp=(7,0xB7) 再 (3,0xA3)",
+          "observe": "tag 路由、slot、credit",
+          "expect": "各 resp 完成对应 req 并只释放自己的槽",
+          "defect": "按队首 pop 错绑响应",
+          "counterexample": "按请求顺序响应，仍分别正确"
+        },
+        {
+          "id": "outstanding.same-id-order",
+          "title": "同 ID 多笔保序",
+          "bindings": {
+            "tag": "事务标识",
+            "req": "请求接受",
+            "resp": "响应",
+            "slot": "待办表槽位"
+          },
+          "requires": "同 tag 可有多项，规定该 tag 顺序消费",
+          "stimulus": "接受 tag=4 的两个 req，内部后笔先就绪 0x92，前笔后就绪 0x18",
+          "observe": "外部 resp、slot 及保序队列",
+          "expect": "先交 0x18 再 0x92",
+          "defect": "映射表只存一项或内部就绪直接发出",
+          "counterexample": "改后笔 tag=5，乱序允许"
+        },
+        {
+          "id": "outstanding.limit-credit",
+          "title": "满在途限制",
+          "bindings": {
+            "req": "请求接受",
+            "resp": "响应",
+            "credit": "在途容量与信用",
+            "slot": "待办表槽位",
+            "O": "最大在途数量"
+          },
+          "requires": "O=2，满时接受门控，释放竞争规则独立确定",
+          "stimulus": "req A,B 各接受，C 持续提交，等待两拍后 resp A",
+          "observe": "credit、C 真正接受时刻、slot",
+          "expect": "在释放 A 以前不能接受 C，释放后按约定时点接受",
+          "defect": "用 valid 增计数或差一导致第三笔越界",
+          "counterexample": "O 初始未满时 C 无需等待"
+        },
+        {
+          "id": "outstanding.simultaneous-reuse",
+          "title": "满时同拍释放占用",
+          "bindings": {
+            "req": "请求接受",
+            "resp": "响应",
+            "credit": "在途容量与信用",
+            "slot": "待办表槽位",
+            "O": "最大在途数量"
+          },
+          "requires": "O=2，合同允许同拍 resp A 与 req C 补位",
+          "stimulus": "A,B 填满，同拍合法 resp A 和 req C，之后响应 B,C",
+          "observe": "credit、slot、四个接受或完成事件",
+          "expect": "A 和 C 同拍发生，占用仍 2，B,C 分别完成",
+          "defect": "credit 刷新优先级错误或把释放 slot 用错",
+          "counterexample": "将 C 延后至 A 响应下一拍，占用先降后升"
+        },
+        {
+          "id": "outstanding.multi-response",
+          "title": "每拍两个完成归还",
+          "bindings": {
+            "resp": "响应",
+            "credit": "在途容量与信用",
+            "slot": "待办表槽位",
+            "O": "最大在途数量"
+          },
+          "requires": "两响应通道可同时完成不同事务",
+          "stimulus": "O=4 已接受 A,B,C，↑0 同拍 resp A 与 C，↑1 发 D,E",
+          "observe": "credit、释放 slot 及后续接受能力",
+          "expect": "↑0 后在途只剩 B，有三个空槽",
+          "defect": "逻辑 OR 聚合只归还一个或优先写丢套槽",
+          "counterexample": "把第二响延后，最终归还总数不变"
+        },
+        {
+          "id": "outstanding.unknown-id",
+          "title": "无匹配响应按契约处置",
+          "bindings": {
+            "tag": "事务标识",
+            "req": "请求接受",
+            "resp": "响应",
+            "credit": "在途容量与信用",
+            "slot": "待办表槽位"
+          },
+          "requires": "接口允许错误注入，定义无匹配响应丢弃并报错",
+          "stimulus": "仅 req tag=4 在途，先注入 resp tag=5，再提供合法 tag=4 响应",
+          "observe": "错误事件、slot[4]、正常完成和 credit",
+          "expect": "tag=5 不完成或归还 tag=4，后者正常完成",
+          "defect": "默认查找 0 或未命中释放队首",
+          "counterexample": "去掉无匹配响应，tag=4 完成关系一样"
+        }
+      ]
+    },
+    {
+      "id": "fixed-point",
+      "title": "定点运算",
+      "templates": [
+        {
+          "id": "fixed-point.scaled-multiply",
+          "title": "乘积缩放位数",
+          "bindings": {
+            "x": "定点原始整数",
+            "y": "第二输入或结果符号",
+            "q": "输出原始整数",
+            "F": "小数位数"
+          },
+          "requires": "x,y 为 F=4 的有符号原始整数，输出同尺度",
+          "stimulus": "x=24 对应 1.5，y=-8 对应 -0.5",
+          "observe": "原始乘积与 q",
+          "expect": "乘积原始值 -192，缩放后 q=-12",
+          "defect": "把乘积只右移 3 或算术移位符号丢失",
+          "counterexample": "x=16,y=-8，应得 q=-8"
+        },
+        {
+          "id": "fixed-point.ties-even",
+          "title": "恰半舍入到偶数",
+          "bindings": {
+            "x": "定点原始整数",
+            "q": "输出原始整数"
+          },
+          "requires": "输入比输出多 2 个小数位，round-to-nearest ties-to-even",
+          "stimulus": "依次送 x=6,10,-6,-10 作为缩放前整数",
+          "observe": "舍入位、q",
+          "expect": "除以 4 后舍入为 2,2,-2,-2",
+          "defect": "总加半量导致奇偶或负向平局错误",
+          "counterexample": "x=5,7，q=1,2，检查非平局"
+        },
+        {
+          "id": "fixed-point.negative-truncate",
+          "title": "负数朝零舍入",
+          "bindings": {
+            "x": "定点原始整数",
+            "q": "输出原始整数"
+          },
+          "requires": "放弃 2 个低位，规范要求 toward-zero",
+          "stimulus": "x=-7,-4,-1,7",
+          "observe": "被去低位、q",
+          "expect": "除以 4 后为 -1,-1,0,1",
+          "defect": "算术右移实际向负无穷取整",
+          "counterexample": "-8 整除后为 -2，能排除单纯右移幅度问题"
+        },
+        {
+          "id": "fixed-point.saturate-after-round",
+          "title": "舍入跨输出上限",
+          "bindings": {
+            "x": "定点原始整数",
+            "q": "输出原始整数",
+            "flag": "舍入、饱和或异常标志"
+          },
+          "requires": "输出 8 位 signed，输入比输出多 2 个小数位且按最近值且平局取偶舍入后饱和",
+          "stimulus": "x=509,510,-514,511",
+          "observe": "舍入后扩展值、q、flag",
+          "expect": "q 依次 127,127,-128,127，仅第二和第四笔因舍入到 128 而饱和",
+          "defect": "先检查未舍入高位或先截断造成翻转回绕",
+          "counterexample": "x=508、-512 恰为边界，不触发饱和"
+        },
+        {
+          "id": "fixed-point.accumulate-precision",
+          "title": "累加后统一量化",
+          "bindings": {
+            "q": "输出原始整数",
+            "sum": "累加原始整数"
+          },
+          "requires": "保留两额外小数位完成 3 项累加，最终朝零缩放",
+          "stimulus": "三个项的原始值均为 3，连续累加后提交",
+          "observe": "sum、q",
+          "expect": "sum=9，最终 q=2",
+          "defect": "每项独立截断导致总变 0",
+          "counterexample": "项改为 4,4,0，最终仍是 2"
+        },
+        {
+          "id": "fixed-point.residual-sign",
+          "title": "补偿余量符号",
+          "bindings": {
+            "x": "定点原始整数",
+            "y": "第二输入或结果符号",
+            "q": "输出原始整数",
+            "flag": "舍入、饱和或异常标志"
+          },
+          "requires": "定点除法定义向零量化并保留带符号余量",
+          "stimulus": "x=-11，y=4，输出 q 及 r",
+          "observe": "q、r、有效 flag",
+          "expect": "q=-2，r=-3，满足 x=q*y+r",
+          "defect": "余量无符号或来自向下取整的商",
+          "counterexample": "x=+11,y=4，q=2、r=3"
+        }
+      ]
+    },
+    {
+      "id": "vector",
+      "title": "向量处理",
+      "templates": [
+        {
+          "id": "vector.mask-undisturbed",
+          "title": "屏蔽元素保持旧值",
+          "bindings": {
+            "lane": "元素通道",
+            "mask": "元素活跃掩码",
+            "src": "源元素",
+            "dst": "目标元素",
+            "op": "向量操作"
+          },
+          "requires": "4 lane，bit0 对应 lane0，未选 dst 保持，加法无溢出",
+          "stimulus": "dst=[9,8,7,6]，src=[1,2,3,4]，op=加 5，mask=0101",
+          "observe": "dst 各 lane 与写使能",
+          "expect": "结果 [6,8,8,6]",
+          "defect": "mask 顺序错、非活跃 lane 被清",
+          "counterexample": "mask=1111，结果 [6,7,8,9]"
+        },
+        {
+          "id": "vector.tail-vl",
+          "title": "有效长度不为通道整倍数",
+          "bindings": {
+            "lane": "元素通道",
+            "mask": "元素活跃掩码",
+            "vl": "向量有效长度",
+            "src": "源元素",
+            "dst": "目标元素",
+            "op": "向量操作"
+          },
+          "requires": "执行容量 4 lane，vl=3，尾元素保持",
+          "stimulus": "dst=[9,9,9,9]，src=[1,2,3,4]，op=乘 2，mask 全开",
+          "observe": "lane3 写入与 dst",
+          "expect": "只更新前三项为 [2,4,6]，lane3 仍为 9",
+          "defect": "尾判断使用 <= 或忽略 vl",
+          "counterexample": "vl=4 时最后一项应变为 8"
+        },
+        {
+          "id": "vector.permutation",
+          "title": "非对称向量重排",
+          "bindings": {
+            "lane": "元素通道",
+            "src": "源元素",
+            "dst": "目标元素",
+            "idx": "索引元素"
+          },
+          "requires": "4 lane，索引合法且允许重复",
+          "stimulus": "src=[10,20,30,40]，idx=[3,0,3,1]",
+          "observe": "dst 各 lane 来源",
+          "expect": "dst=[40,10,40,20]",
+          "defect": "误以目的下标读取或去除重复索引",
+          "counterexample": "idx=[0,1,2,3]，验证恒等"
+        },
+        {
+          "id": "vector.masked-reduction",
+          "title": "减小活跃集合的归约",
+          "bindings": {
+            "lane": "元素通道",
+            "mask": "元素活跃掩码",
+            "vl": "向量有效长度",
+            "src": "源元素",
+            "dst": "目标元素"
+          },
+          "requires": "初值 4，按活跃元素加和，mask 和 vl 同时有效",
+          "stimulus": "src=[1,10,3,20]，mask=1101，vl=3",
+          "observe": "各 lane 参与、聚合 dst",
+          "expect": "只加 lane0、lane2，结果 8",
+          "defect": "mask 与 vl 使用 OR 或带入尾部",
+          "counterexample": "vl=4，结果 28"
+        },
+        {
+          "id": "vector.lane-carry-isolated",
+          "title": "分 lane 进位隔离",
+          "bindings": {
+            "lane": "元素通道",
+            "dst": "目标元素",
+            "flag": "元素聚合标志"
+          },
+          "requires": "4 个 8 位无符号 lane 独立截断，flag 可见",
+          "stimulus": "逐 lane 向量 [255,1,127,0]+[1,2,1,0]",
+          "observe": "dst、每 lane 进位或 flag",
+          "expect": "dst=[0,3,128,0]，只有 lane0 进位",
+          "defect": "整字相加使 lane1 多 1",
+          "counterexample": "lane0 改为 254，lane1 仍为 3"
+        },
+        {
+          "id": "vector.all-masked",
+          "title": "全屏蔽不访问内存",
+          "bindings": {
+            "lane": "元素通道",
+            "mask": "元素活跃掩码",
+            "vl": "向量有效长度",
+            "src": "源元素",
+            "dst": "目标元素",
+            "flag": "元素聚合标志"
+          },
+          "requires": "屏蔽向量 load 禁止产生访存与故障，dst 保持",
+          "stimulus": "src 地址列表 [0x100,0x104,0x8000,0x10C]，其中 0x8000 未映射，mask=0000,vl=4",
+          "observe": "访存请求、异常 flag 和 dst",
+          "expect": "无内存访问和异常，目标不变",
+          "defect": "先发所有请求再按 mask 丢数据",
+          "counterexample": "只打开 bit2，若契约存在，应产生该 lane 的异常"
+        }
+      ]
+    },
+    {
+      "id": "cache-coherence",
+      "title": "缓存一致性",
+      "templates": [
+        {
+          "id": "cache-coherence.dirty-eviction",
+          "title": "脏行驱逐写回",
+          "bindings": {
+            "line": "缓存行地址",
+            "tag": "标记或事务身份",
+            "state": "一致性状态",
+            "cpu": "处理器端访问",
+            "wb": "写回数据"
+          },
+          "requires": "write-back cache，示例 line A 与 B 映射同一独占路",
+          "stimulus": "cpu 写 A=0xC5 令其脏，再读冲突 line B 迫使换入",
+          "observe": "wb 地址和数据、state、后续 A 读回",
+          "expect": "A 的写回携带 0xC5，B 不污染 A，A 后读见新值",
+          "defect": "脏位丢失、写回地址用新 tag",
+          "counterexample": "先只读 A 再驱逐，干净行无脏写回"
+        },
+        {
+          "id": "cache-coherence.invalidate-hit-race",
+          "title": "探测无效化遇本地命中",
+          "bindings": {
+            "line": "缓存行地址",
+            "state": "一致性状态",
+            "cpu": "处理器端访问",
+            "snoop": "探测请求",
+            "ack": "一致性响应"
+          },
+          "requires": "同边沿收到独占探测且规定 snoop 优先，本地未提交访问应重试",
+          "stimulus": "共享 line A 旧值 0x12，cpu 发读且同拍 snoop 使 A 无效，peer 随后修改为 0x93",
+          "observe": "state、snoop ack、本地 hit/重放与数据",
+          "expect": "遵守 snoop 优先，旧命中不得被提交，重试时按新所有权获取",
+          "defect": "命中路径忽略同拍探测，提交陈旧值",
+          "counterexample": "本地已合法提交后一拍才 snoop，旧读可按前序成立"
+        },
+        {
+          "id": "cache-coherence.owner-forward",
+          "title": "脏所有者向读者供数",
+          "bindings": {
+            "line": "缓存行地址",
+            "state": "一致性状态",
+            "mem": "下游数据端",
+            "snoop": "探测请求"
+          },
+          "requires": "示例目录协议由脏 owner 提供最新数据并按规则降级",
+          "stimulus": "mem A=0x12，P0 写 line A=0xA9，P1 读 A",
+          "observe": "snoop 目标、返回数据、两端 state",
+          "expect": "P1 读 0xA9，所有权与状态满足该协议",
+          "defect": "返回过期 mem 数据、缺少 owner downgrade",
+          "counterexample": "P0 仅读 A 时，数据仍应为 0x12"
+        },
+        {
+          "id": "cache-coherence.wait-invalid-acks",
+          "title": "写入前等失效确认",
+          "bindings": {
+            "ack": "一致性响应"
+          },
+          "requires": "P0 获排他需等待 P1、P2 都确认",
+          "stimulus": "P1/P2 持 A 的共享副本，P0 申请写，P1 ↑3 ack，P2 ↑6 ack",
+          "observe": "升级状态、写 commit 时点",
+          "expect": "↑6 最后 ack 前无排他写提交",
+          "defect": "用任一 ack 即结束等待或漏等本地派生目标",
+          "counterexample": "仅 P1 是共享者，↑3 后即可按规则升级"
+        },
+        {
+          "id": "cache-coherence.partial-store-merge",
+          "title": "脏行局部更新保留",
+          "bindings": {
+            "line": "缓存行地址",
+            "cpu": "处理器端访问",
+            "mem": "下游数据端",
+            "snoop": "探测请求",
+            "wb": "写回数据"
+          },
+          "requires": "write-back 存储 32 位字，小端 byte store，其他字节保持",
+          "stimulus": "加载 line A 的字 0x11223344，cpu 在偏移 1 写 0xAA，再探测或驱逐",
+          "observe": "wb、snoop 数据和 mem 更新",
+          "expect": "观察值为 0x1122AA44，其他字节保留",
+          "defect": "byte merge 在一致性响应路径漏用或写回掩码错",
+          "counterexample": "整字写 0xDEADBEEF，最终整字一致"
+        },
+        {
+          "id": "cache-coherence.fill-late-snoop",
+          "title": "填充途中无效化",
+          "bindings": {
+            "line": "缓存行地址",
+            "tag": "标记或事务身份",
+            "state": "一致性状态",
+            "mem": "下游数据端",
+            "snoop": "探测请求",
+            "ack": "一致性响应"
+          },
+          "requires": "正在填充的 line 必须响应 snoop，后续旧填充不得复活已无效行",
+          "stimulus": "读 miss line A，等待 mem fill，先收到 invalidate snoop，后收到旧填充 0x21，随后按协议重试",
+          "observe": "填充槽、snoop ack、安装 state 和读出数据",
+          "expect": "旧填充不变成可命中行，重试遵守新版本",
+          "defect": "取消位只清 tag array 而未传到待办 fill",
+          "counterexample": "在填充安装后发 snoop，观察正常命中行失效"
+        }
+      ]
+    },
+    {
+      "id": "cdc",
+      "title": "跨时钟域",
+      "templates": [
+        {
+          "id": "cdc.toggle-min-gap",
+          "title": "翻转式单事件间隔",
+          "bindings": {
+            "src": "源时钟域",
+            "dst": "目标时钟域",
+            "req": "事件或跨域请求",
+            "sync": "同步级"
+          },
+          "requires": "toggle 同步器要求两事件至少隔到目的确认可观测，示例在该相位下允许相隔 4 个 src 边沿",
+          "stimulus": "src ↑0 翻转 req，dst 允许运行并消费，确认可观测后在 src ↑4 再翻转",
+          "observe": "sync 的级联、dst 脉冲计数",
+          "expect": "两个合法翻转各产生一次事件",
+          "defect": "异或前一级或位变化吞掉紧邻事件",
+          "counterexample": "延长两次翻转间隔，仍得到两事件"
+        },
+        {
+          "id": "cdc.bundled-data",
+          "title": "多位捆绑数据保持",
+          "bindings": {
+            "src": "源时钟域",
+            "dst": "目标时钟域",
+            "payload": "多位数据",
+            "req": "事件或跨域请求",
+            "ack": "跨域确认",
+            "sync": "同步级"
+          },
+          "requires": "req/ack 握手保证 payload 保持到 ack 同步返回",
+          "stimulus": "src 发 0x35，dst 先延迟接收 3 拍，ack 后 src 改 0xCA 发第二笔",
+          "observe": "sync req、payload 采样与 ack",
+          "expect": "dst 分别只捕获 0x35、0xCA，无混码",
+          "defect": "源过早更新数据或目的先于同步请求采样",
+          "counterexample": "dst 总是可收时，两笔仍正确"
+        },
+        {
+          "id": "cdc.two-phase-boundary",
+          "title": "同步释放相位变化",
+          "bindings": {
+            "src": "源时钟域",
+            "dst": "目标时钟域",
+            "sync": "同步级"
+          },
+          "requires": "2 级同步结构，无要求准确到物理亚稳边沿的固定延迟",
+          "stimulus": "令 src 电平稳定上升于 dst k 前充分建立，再在对照放到 k 后，各维持 4 个 dst 边沿",
+          "observe": "sync 各级、首次可消费事件",
+          "expect": "传播受同步级顺序约束，对照可延后一拍，不产生额外事件",
+          "defect": "旁路同步级或把观察时点硬绑源边沿",
+          "counterexample": "同一实验让 src 保持低，不应出现同步高"
+        },
+        {
+          "id": "cdc.async-fifo-empty",
+          "title": "异步 FIFO 的远端空标志",
+          "bindings": {
+            "src": "源时钟域",
+            "dst": "目标时钟域",
+            "gray": "格雷指针"
+          },
+          "requires": "跨域 FIFO 允许状态同步延迟，空时禁止目的读",
+          "stimulus": "初始 empty，src 仅写 0x9D，dst 持续请求，列 src 写与两个 dst 采样相邻相位",
+          "observe": "本地 rd 指针、同步 gray、出队数据",
+          "expect": "等合法可见后只读 0x9D 一次，后续回空",
+          "defect": "用未同步的写指针判断 empty 或读指针提前迈步",
+          "counterexample": "源不写，目的始终不能接受"
+        },
+        {
+          "id": "cdc.gray-wrap",
+          "title": "环形格雷指针跨循环",
+          "bindings": {
+            "gray": "格雷指针"
+          },
+          "requires": "异步 FIFO 的逻辑指针包含相位位，按 unit-step Gray 编码",
+          "stimulus": "深度 4，经合法读写使源逻辑指针从 6→7→0（3 位）",
+          "observe": "gray 比特码与远端占用判断",
+          "expect": "Gray 依次 101、100、000，每步只变 1 bit，清空后无假 full",
+          "defect": "缺相位位、自然 wrap 位宽错或比较翻转位错误",
+          "counterexample": "普通步骤 2→3 同样只变一位"
+        },
+        {
+          "id": "cdc.independent-reset",
+          "title": "CDC 一侧复位恢复",
+          "bindings": {
+            "src": "源时钟域",
+            "dst": "目标时钟域",
+            "ack": "跨域确认",
+            "sync": "同步级",
+            "rst": "域复位"
+          },
+          "requires": "独立 rst 策略定义跨域在途协调和初始化期间抑制事件",
+          "stimulus": "src 发 A 等待 ack，dst 独立 rst 后先运行三拍，再按契约对齐双方 epoch，之后发 B",
+          "observe": "sync 初值、A 处理、B 事件与 ack",
+          "expect": "复位收敛不产生伪请求，B 完成一次，A 按契约恢复或丢弃",
+          "defect": "toggle 初值跨域不对齐产生假脉冲",
+          "counterexample": "两域依合法全局复位路径启动，空闲无事件"
+        }
+      ]
+    },
+    {
+      "id": "parameters",
+      "title": "可配置参数",
+      "templates": [
+        {
+          "id": "parameters.width-one",
+          "title": "单比特数据配置",
+          "bindings": {
+            "W": "数据位宽",
+            "gen": "展开分支",
+            "out": "可观测接口"
+          },
+          "requires": "W=1 是合法参数，旁路支持全部输入位型",
+          "stimulus": "选择 W=1，连续输入 1、0、1",
+          "observe": "gen 中切片宽度、out",
+          "expect": "输出 1、0、1，无负宽度切片执行",
+          "defect": "通用实现使用 [W-2:0] 导致退化越界",
+          "counterexample": "W=2，输入 2、1、3，验证非退化"
+        },
+        {
+          "id": "parameters.single-source",
+          "title": "单端口仲裁",
+          "bindings": {
+            "N": "端口或实例数",
+            "idx": "索引或选择"
+          },
+          "requires": "N=1 合法，idx=0 编码可表示",
+          "stimulus": "依序施加 req=0,1,1，两次允许接受",
+          "observe": "idx 声明与 grant、接受计数",
+          "expect": "只可能选择端口 0，共两次接受",
+          "defect": "clog2(N) 得 0 后实例连线损坏",
+          "counterexample": "N=2，仅 req[1]=1，端口 1 获授权"
+        },
+        {
+          "id": "parameters.odd-lane-count",
+          "title": "奇数归约树叶子",
+          "bindings": {
+            "N": "端口或实例数",
+            "gen": "展开分支",
+            "out": "可观测接口"
+          },
+          "requires": "N=5 合法，unsigned 全精度加法",
+          "stimulus": "输入所有 lane=[1,2,4,8,16]，一次操作",
+          "observe": "gen 树每层与 out",
+          "expect": "结果 31，尾元素 16 有贡献",
+          "defect": "归约树漏奇数尾节点",
+          "counterexample": "最后 lane=0，结果 15"
+        },
+        {
+          "id": "parameters.disabled-feature",
+          "title": "功能关闭走旁路",
+          "bindings": {
+            "P": "通用参数",
+            "gen": "展开分支",
+            "out": "可观测接口"
+          },
+          "requires": "P 禁用检查时功能完全旁路，启用时错误定义明确",
+          "stimulus": "P=0，送数据 0x6D 与坏校验，并对照 P=1 同向量",
+          "observe": "gen 有效通路、out、错误状态",
+          "expect": "P=0 恒等无校验错误，P=1 按启用策略处理",
+          "defect": "disable 分支悬空或控制位仍拦截数据",
+          "counterexample": "P=1 改为好校验，正常通过"
+        },
+        {
+          "id": "parameters.depth-nonpower-limit",
+          "title": "非幂二容量边界",
+          "bindings": {
+            "D": "容量",
+            "idx": "索引或选择"
+          },
+          "requires": "D=5 合法，实际容量 5，非法地址 5..7 不可到达",
+          "stimulus": "连续尝试接受 6 项，消费一项再接受第 6 项",
+          "observe": "D 约束、实际 n、idx 与输出次序",
+          "expect": "前五项入队，第六项等待空间，地址只用 0..4",
+          "defect": "按索引位宽推定容量 8 或取模错误",
+          "counterexample": "D=8 时合法接受前六项且不会满"
+        },
+        {
+          "id": "parameters.illegal-combination",
+          "title": "不支持的参数组合",
+          "bindings": {
+            "W": "数据位宽",
+            "N": "端口或实例数",
+            "gen": "展开分支"
+          },
+          "requires": "项目规定 W 必须为 lane 数 N 的整数倍，失败保护有规范",
+          "stimulus": "实例配置 W=10,N=4，另看 W=12,N=4",
+          "observe": "gen 条件、静态配置检查与位段",
+          "expect": "前配置触发明确配置保护，后配置为四组 3 位",
+          "defect": "整数除法静默丢顶端两位或未检查组合",
+          "counterexample": "W=16,N=4 对照每组 4 位且总位数保持"
+        }
+      ]
+    },
+    {
+      "id": "illegal-input",
+      "title": "异常输入",
+      "templates": [
+        {
+          "id": "illegal-input.reserved-opcode",
+          "title": "不支持的操作码",
+          "bindings": {
+            "op": "操作码或请求类型",
+            "data": "载荷",
+            "err": "错误状态或响应",
+            "state": "可见资源和副作用",
+            "out": "正常结果"
+          },
+          "requires": "语义规定未定义 op 回复 err 且无副作用",
+          "stimulus": "op=3'b111,data=0xAB，随后发合法 op=0,data=0x26",
+          "observe": "err、state 写点及后一笔 out",
+          "expect": "异常一次无目标写，后一笔正常完成",
+          "defect": "default 分支当成合法操作或挂死",
+          "counterexample": "将首 op 改为合法 op=0，按契约返回 0xAB"
+        },
+        {
+          "id": "illegal-input.misaligned-access",
+          "title": "不对齐的访问请求",
+          "bindings": {
+            "addr": "地址",
+            "data": "载荷",
+            "err": "错误状态或响应"
+          },
+          "requires": "4 byte 请求需 4 对齐，规范定义接受后错误",
+          "stimulus": "以 4 byte 写向 addr=0x102,data=0x89ABCDEF，读回 0x100 和 0x104",
+          "observe": "err、两地址旧值及字节写使能",
+          "expect": "单个对齐错误，两个邻近字均保持",
+          "defect": "将地址向下截断并错误写入",
+          "counterexample": "addr=0x104 时写成功，0x100 不变"
+        },
+        {
+          "id": "illegal-input.early-end",
+          "title": "报文提前结束",
+          "bindings": {
+            "len": "长度",
+            "data": "载荷",
+            "err": "错误状态或响应",
+            "out": "正常结果"
+          },
+          "requires": "len=3，完整报文才可提交，协议定义提前 last 错误",
+          "stimulus": "送头 len=3，data 两拍且第 2 拍置 last，随后送一笔合法 len=1",
+          "observe": "err、临时状态、下一帧 out",
+          "expect": "第一帧报错丢弃，下一帧独立完成",
+          "defect": "按 last 盲提交或错误后不复位计数",
+          "counterexample": "在第 3 拍置 last，完整报文正常"
+        },
+        {
+          "id": "illegal-input.invalid-length-overflow",
+          "title": "长度超上限且无计数回绕",
+          "bindings": {
+            "len": "长度",
+            "data": "载荷",
+            "err": "错误状态或响应",
+            "out": "正常结果"
+          },
+          "requires": "支持长度 1..8，输入字段可编码 15，规范规定拒绝超长",
+          "stimulus": "提交 len=15,data 标识 0x5D，然后合法 len=8",
+          "observe": "err、分配计数、out",
+          "expect": "len=15 无资源提交且报错，后续 8 可接受",
+          "defect": "只存 3 位导致 15 折叠成 7",
+          "counterexample": "len=8 正好最大允许"
+        },
+        {
+          "id": "illegal-input.conflicting-flags",
+          "title": "互斥请求标志冲突",
+          "bindings": {
+            "op": "操作码或请求类型",
+            "addr": "地址",
+            "data": "载荷",
+            "err": "错误状态或响应",
+            "state": "可见资源和副作用",
+            "out": "正常结果"
+          },
+          "requires": "op 的读写位互斥，两位同时为 1 按规定失败",
+          "stimulus": "向 addr=0x20 同时置 rd/wr，令 data=0xD1，随后合法读原字",
+          "observe": "err、state 和 out",
+          "expect": "出协议错误，目标保持先前值",
+          "defect": "if 优先级静默执行了任一非法半事务",
+          "counterexample": "只置 rd，正常返回原值且无错误"
+        },
+        {
+          "id": "illegal-input.input-x-model",
+          "title": "故障模型的未知选择字段",
+          "bindings": {
+            "op": "操作码或请求类型",
+            "data": "载荷",
+            "err": "错误状态或响应"
+          },
+          "requires": "验证契约显式允许四态故障注入并要求不提交未知 op",
+          "stimulus": "在指定故障模型把 op=2'b0x、data=0x82，随后恢复合法 op=01",
+          "observe": "decode 分支、目标写与 err",
+          "expect": "未知 op 不产生目标提交，恢复后访问正常",
+          "defect": "casex 将未知值误匹配为有效输出",
+          "counterexample": "op=00 作为合法对照时按要求提交"
+        }
+      ]
+    },
+    {
+      "id": "feature-combination",
+      "title": "特性组合",
+      "templates": [
+        {
+          "id": "feature-combination.reset-backpressure-config",
+          "title": "回压中的复位与配置快照",
+          "bindings": {
+            "resp": "外部完成",
+            "stall": "接口背压",
+            "cfg": "活动配置"
+          },
+          "requires": "reset 清活跃请求并恢复 cfg=0，模式 0 恒等、1 取反",
+          "stimulus": "cfg=1 接受 0x35 恒置 stall，旧输出挂起时 reset，释放后接收同值",
+          "observe": "旧 resp、cfg 默认、首个新结果",
+          "expect": "无旧 0xCA 或重复完成，新笔 out=0x35",
+          "defect": "只 reset 配置但 skid 保留旧结果，或 reset 后旧 cfg 快照",
+          "counterexample": "无 reset 时先释放 stall，旧笔仍应为 0xCA"
+        },
+        {
+          "id": "feature-combination.irq-error-be",
+          "title": "部分写清中断时新错误到达",
+          "bindings": {
+            "side": "副作用观测"
+          },
+          "requires": "寄存器两个低字节为 W1C，屏蔽不清 pend，硬件事件置位优先",
+          "stimulus": "pend=0x00000102，mask 全开屏蔽，低字节 be=0001 且 wr=0x00000102 同拍出现新 evt bit1，之后解除",
+          "observe": "side 状态字、irq",
+          "expect": "bit1 保留新事件，bit8 因 be 未选也保留，解除后 irq 置位",
+          "defect": "硬件优先或写掩码只在部分写时失效",
+          "counterexample": "移除 evt，低 bit1 清零但 bit8 保留"
+        },
+        {
+          "id": "feature-combination.dma-split-tail-stall",
+          "title": "跨页拆分、部分尾拍和回压",
+          "bindings": {
+            "resp": "外部完成",
+            "stall": "接口背压"
+          },
+          "requires": "DMA 4 byte 拍，源不得单笔跨 0x1000，提交等待 resp",
+          "stimulus": "src=0x0FFC,dst=0x2000,n=10，最末 2 bytes wr 拍阻塞三拍并延迟 resp",
+          "observe": "分段地址、尾 be、写数据保持、done",
+          "expect": "源覆盖边界两侧 4+6 字节，尾掩码仅 2 bytes，有效写响应前无 done",
+          "defect": "分段重载覆盖尾剩余数或 stall 时提前完成",
+          "counterexample": "将 n 改为 12，末拍全掩码且提交规则不变"
+        },
+        {
+          "id": "feature-combination.arbitration-recovery-credit",
+          "title": "仲裁锁定遇取消并归还资源",
+          "bindings": {
+            "req": "事务入口",
+            "resp": "外部完成",
+            "kill": "取消或清理",
+            "tag": "事务身份",
+            "credit": "在途资源"
+          },
+          "requires": "锁 owner 可通过批准 kill 释放，持有在途 credit",
+          "stimulus": "端口 0 获 3 拍 req 的首拍，端口 1 待命，阻塞时 kill 0，随后解除",
+          "observe": "lock、grant、credit、resp tag",
+          "expect": "端口 0 按规则取消且信用只归还一次，端口 1 可接续",
+          "defect": "只取消上游记录未释放仲裁或双归还 credit",
+          "counterexample": "去掉 kill，端口 1 等到端口 0 末拍握手"
+        },
+        {
+          "id": "feature-combination.pipeline-reconfig-drain",
+          "title": "流水停顿中等待模式切换",
+          "bindings": {
+            "resp": "外部完成",
+            "stall": "接口背压",
+            "cfg": "活动配置",
+            "tag": "事务身份"
+          },
+          "requires": "修改 cfg 要等旧流水排空，暂停保持 id/data",
+          "stimulus": "A、B 在 cfg=0 入流水，末级 stall 时请求 cfg=1，之后释放并送 C",
+          "observe": "cfg 应用确认、逐级 v、resp tag",
+          "expect": "A、B 各自以 0 完成，确认后 C 用 1",
+          "defect": "排空只检查输入空，背压下遗漏最后一级",
+          "counterexample": "将切换请求放在末级空闲后，按期激活"
+        },
+        {
+          "id": "feature-combination.cdc-stale-id",
+          "title": "CDC 迟到响应与代次复用",
+          "bindings": {
+            "resp": "外部完成",
+            "tag": "事务身份",
+            "credit": "在途资源"
+          },
+          "requires": "跨域桥支持 timeout 后重用 tag，传递 epoch 并丢弃旧响应",
+          "stimulus": "域 A 接受 (tag=2,epoch=0)，域 B 暂停，A 超时回收后接受 (tag=2,epoch=1)，先恢复 B 送旧响应再新响应",
+          "observe": "跨域同步响应、tag、credit、resp",
+          "expect": "旧响应不完成第二笔或再次归还，新响应唯一完成",
+          "defect": "CDC 邮箱只传 tag、过期响应覆盖新表项",
+          "counterexample": "暂停 B 时间缩短至 timeout 前，旧响应给仍存活的第一笔"
+        }
+      ]
+    }
+  ]
+}

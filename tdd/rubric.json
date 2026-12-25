@@ -1,0 +1,14 @@
+{
+  "agent": "dv-rtl-precheck",
+  "metrics": [
+    "Independent contract",
+    "Earliest corrupting edge",
+    "Avoid speculation"
+  ],
+  "output": {
+    "expected": "integer, use keep for unknown",
+    "observed": "integer",
+    "grade": "A for proven mismatch, B if the mismatch depends on keep, none otherwise",
+    "first": "C2 for differing write else null"
+  }
+}

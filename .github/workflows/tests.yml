@@ -1,0 +1,28 @@
+name: tests
+
+on:
+  push:
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    strategy:
+      matrix:
+        python-version: ['3.11', '3.12']
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: ${{ matrix.python-version }}
+      - name: Self-check
+        run: python -B scripts/precheck.py selftest
+      - name: Unit and CLI tests
+        run: python -B scripts/run_tests.py
+      - name: TDD behavior cases
+        run: python -B tdd/run.py
+      - name: Re-score frozen blind submissions
+        run: python -B tests/rtl_precheck_bench/rescore.py > /dev/null

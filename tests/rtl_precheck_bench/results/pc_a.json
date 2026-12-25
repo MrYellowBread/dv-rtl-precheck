@@ -1,0 +1,89 @@
+{
+  "findings": [
+    {"id":"r5847c3646c2a","file":"rtl.sv","line":9,
+      "trace": [
+        {"cycle":0,"inputs":{"rst":1},"expected":{"out_data":0},"observed":{"out_data":0}},
+        {"cycle":1,"inputs":{"rd":1,"wr":1,"din":1},"expected":{"out_data":0},"observed":{"out_data":1}}
+      ]
+    },
+    {"id":"ra04c91e96fc7","status":"unverified","reason":"No SPEC or independent requirement establishes the intended enabled data transformation."},
+    {"id":"re58facc6c248","file":"rtl.sv","line":10,
+      "trace": [
+        {"cycle":0,"inputs":{"rst":1},"expected":{"total":0},"observed":{"total":0}},
+        {"cycle":1,"inputs":{"en":1,"increment":255},"expected":{"total":255},"observed":{"total":255}},
+        {"cycle":2,"inputs":{"en":1,"increment":1},"expected":{"total":255},"observed":{"total":0}}
+      ]
+    },
+    {"id":"rc1be92abf176","file":"rtl.sv","line":13,
+      "trace": [
+        {"cycle":0,"inputs":{"rst":1},"expected":{"csr":0},"observed":{"csr":0}},
+        {"cycle":1,"inputs":{"wr":1,"byte_en":1,"wdata":1,"hw_set":1},"expected":{"csr":1},"observed":{"csr":0}}
+      ]
+    },
+    {"id":"rf89d7cef745f","file":"rtl.sv","line":15,
+      "trace": [
+        {"cycle":0,"inputs":{"rst":1},"expected":{"count":0,"front":0},"observed":{"count":0,"front":0}},
+        {"cycle":1,"inputs":{"push":1,"din":1},"expected":{"count":1,"front":1},"observed":{"count":1,"front":1}},
+        {"cycle":2,"inputs":{"push":1,"pop":1,"din":2},"expected":{"count":1,"front":2},"observed":{"count":2,"front":2}}
+      ]
+    },
+    {"id":"r87d860a4ec06","file":"candidate.sv","line":8,
+      "trace": [
+        {"cycle":0,"inputs":{"rst":1},"expected":{"y":0},"observed":{"y":0}},
+        {"cycle":1,"inputs":{"en":1,"raw":1,"decoded":2},"expected":{"y":1},"observed":{"y":2}}
+      ]
+    },
+    {"id":"r87d860a4ec06","file":"rtl.sv","line":8,
+      "trace": [
+        {"cycle":0,"inputs":{"rst":1},"expected":{"y":0},"observed":{"y":0}},
+        {"cycle":1,"inputs":{"en":1,"mode":1,"bypass":1,"raw":1,"decoded":2},"expected":{"y":1},"observed":{"y":2}}
+      ]
+    },
+    {"id":"re00de5ef5efd","file":"rtl.sv","line":11,
+      "trace": [
+        {"cycle":0,"inputs":{"rst":1},"expected":{"elapsed":0,"expired":0},"observed":{"elapsed":0,"expired":0}},
+        {"cycle":1,"inputs":{"tick":1},"expected":{"elapsed":1,"expired":0},"observed":{"elapsed":1,"expired":0}},
+        {"cycle":2,"inputs":{"tick":1},"expected":{"elapsed":2,"expired":1},"observed":{"elapsed":2,"expired":0}}
+      ]
+    },
+    {"id":"rd2a68a08b65a","file":"rtl.sv","line":9,
+      "trace": [
+        {"cycle":0,"inputs":{"rst":1},"expected":{"grant0":0,"grant1":0},"observed":{"grant0":0,"grant1":0}},
+        {"cycle":1,"inputs":{"req0":1,"req1":1},"expected":{"grant0":1,"grant1":0},"observed":{"grant0":0,"grant1":1}}
+      ]
+    },
+    {"id":"rb1c101a9ce5c","file":"rtl.sv","line":9,
+      "trace": [
+        {"cycle":0,"inputs":{"rst":1},"expected":{"pending":0,"irq":0},"observed":{"pending":0,"irq":0}},
+        {"cycle":1,"inputs":{"events":1},"expected":{"pending":1,"irq":0},"observed":{"pending":0,"irq":0}}
+      ]
+    },
+    {"id":"rfe14209c9680","file":"rtl.sv","line":11,
+      "trace": [
+        {"cycle":0,"inputs":{"rst":1},"expected":{"active":0,"done":0,"remaining":0},"observed":{"active":0,"done":0,"remaining":0}},
+        {"cycle":1,"inputs":{"start":1,"length":1},"expected":{"active":1,"done":0,"remaining":1},"observed":{"active":1,"done":0,"remaining":1}},
+        {"cycle":2,"inputs":{"grant":1},"expected":{"active":0,"done":1,"remaining":0},"observed":{"active":1,"done":0,"remaining":0}}
+      ]
+    },
+    {"id":"rdf0b3d787e39","file":"rtl.sv","line":9,
+      "trace": [
+        {"cycle":0,"inputs":{"rst":1},"expected":{"valid":0,"dest":0},"observed":{"valid":0,"dest":0}},
+        {"cycle":1,"inputs":{"copy":1,"invalidate":1,"input_word":1},"expected":{"valid":1,"dest":1},"observed":{"valid":0,"dest":1}}
+      ]
+    },
+    {"id":"re3042bbcadd4","file":"rtl.sv","line":9,
+      "trace": [
+        {"cycle":0,"inputs":{"rst":1},"expected":{"out_valid":0,"out_data":0},"observed":{"out_valid":0,"out_data":0}},
+        {"cycle":1,"inputs":{"in_valid":1,"in_data":1},"expected":{"out_valid":1,"out_data":1},"observed":{"out_valid":1,"out_data":1}},
+        {"cycle":2,"inputs":{"in_valid":1,"in_data":2,"out_ready":1},"expected":{"out_valid":1,"out_data":2},"observed":{"out_valid":0,"out_data":2}}
+      ]
+    },
+    {"id":"rd6d9f0206f02","file":"rtl.sv","line":8,
+      "trace": [
+        {"cycle":0,"inputs":{"rst":1},"expected":{"value":0},"observed":{"value":0}},
+        {"cycle":1,"inputs":{"write_en":1,"data":1},"expected":{"value":1},"observed":{"value":1}},
+        {"cycle":2,"inputs":{"write_en":1,"sel":1,"data":2},"expected":{"value":33},"observed":{"value":32}}
+      ]
+    }
+  ]
+}

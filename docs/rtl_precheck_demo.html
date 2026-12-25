@@ -1,0 +1,1062 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>RTL Precheck 工程师工作台</title>
+  <style>:root {
+  color-scheme: dark;
+  --canvas: #101419;
+  --rail: #14191f;
+  --card: #191f26;
+  --field: #121820;
+  --line: #343e48;
+  --ink: #ecf1f4;
+  --muted: #aab6c3;
+  --accent: #88e5d1;
+  --accent-bg: #1e3736;
+  --danger: #ffc0bc;
+  --danger-bg: #40282c;
+  --warn: #f1cd8b;
+  --warn-bg: #393025;
+  --mono: 'IBM Plex Mono', 'Cascadia Code', Consolas, ui-monospace, monospace;
+  font: 15px/1.55 Inter, 'Segoe UI', 'Microsoft YaHei UI', system-ui, sans-serif;
+}
+* { box-sizing: border-box; }
+[hidden] { display: none !important; }
+body { margin: 0; min-width: 300px; background: var(--canvas); color: var(--ink); }
+a { color: var(--accent); }
+button, input, textarea, select { font: inherit; }
+button, select { cursor: pointer; }
+button:disabled { cursor: default; opacity: .48; }
+a:focus-visible, button:focus-visible, input:focus-visible, textarea:focus-visible, summary:focus-visible, select:focus-visible, .scroll:focus-visible { outline: 2px solid var(--accent); outline-offset: 3px; }
+.skip-link { position: fixed; top: -80px; left: 12px; z-index: 5; padding: 12px; background: var(--rail); }
+.skip-link:focus { top: 12px; }
+.topbar { min-height: 65px; position: sticky; top: 0; z-index: 3; display: flex; align-items: center; justify-content: space-between; gap: 16px; padding: 9px 24px; background: var(--rail); border-bottom: 1px solid var(--line); }
+.wordmark { display: inline-flex; align-items: center; gap: 7px; color: var(--ink); font-size: 19px; font-weight: 720; text-decoration: none; white-space: nowrap; }
+.wordmark > span:last-child { color: var(--accent); }
+.brand-icon { width: 29px; height: 29px; display: grid; grid-auto-flow: column; place-content: center; align-items: center; gap: 2px; border: 1px solid #4a9290; border-radius: 7px; margin-right: 6px; background: #223a3b; }
+.brand-icon i { background: var(--accent); width: 3px; height: 12px; border-radius: 2px; }
+.brand-icon i:nth-child(2) { height: 17px; }
+.brand-icon i:nth-child(3) { height: 8px; }
+.run-meta { display: flex; gap: 7px; flex-wrap: wrap; min-width: 0; justify-content: center; }
+.run-meta .tag { overflow-wrap: anywhere; }
+.shell { display: grid; grid-template-columns: 202px minmax(0, 1fr); min-height: calc(100vh - 65px); }
+.rail { background: var(--rail); border-right: 1px solid var(--line); position: sticky; top: 65px; height: calc(100vh - 65px); padding: 25px 13px 18px; display: flex; flex-direction: column; justify-content: space-between; gap: 20px; overflow: auto; }
+.navigation { display: grid; gap: 5px; }
+.navigation a { display: flex; align-items: center; gap: 10px; padding: 9px 10px; border: 1px solid transparent; border-radius: 6px; color: var(--muted); font-size: .88rem; text-decoration: none; white-space: nowrap; }
+.navigation a:hover { color: var(--ink); background: var(--card); }
+.navigation a[aria-current="page"] { color: var(--accent); border-color: #32534f; background: var(--accent-bg); }
+.nav-icon { width: 18px; flex: none; color: var(--accent); font: 18px/1 var(--mono); text-align: center; }
+.nav-count { margin-left: auto; font: .75rem var(--mono); }
+.rail-footer { display: flex; align-items: center; gap: 8px; padding: 0 10px; color: var(--muted); font-size: .8rem; white-space: nowrap; }
+.offline-dot { width: 7px; height: 7px; background: var(--accent); border-radius: 50%; }
+main { min-width: 0; width: min(100%, 1440px); margin: 0 auto; padding: clamp(20px, 3vw, 46px); }
+h1, h2, h3, h4, p { margin: 0; }
+h1 { font-size: clamp(1.8rem, 3vw, 2.65rem); font-weight: 710; line-height: 1.18; }
+h2 { font-size: 1.15rem; }
+h3 { font-size: 1rem; }
+h4 { font-size: .92rem; }
+.view { display: grid; gap: 18px; }
+.page-heading { display: grid; gap: 7px; margin-bottom: 4px; }
+.page-heading p, .muted { color: var(--muted); }
+.mono, code, pre { font-family: var(--mono); }
+.path { color: var(--accent); font-size: .83rem; overflow-wrap: anywhere; }
+.metric-grid { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 11px; }
+.metric { width: 100%; display: grid; align-content: start; gap: 6px; padding: 16px; color: var(--ink); background: var(--card); text-align: left; border: 1px solid var(--line); border-radius: 9px; }
+.metric:hover { border-color: var(--accent); }
+.metric strong { font: 650 clamp(1.35rem, 2.8vw, 2.15rem)/1.15 var(--mono); }
+.metric.danger strong { color: var(--danger); }
+.metric.warn strong { color: var(--warn); }
+.metric > span { color: var(--muted); font-size: .85rem; }
+.panel { background: var(--card); border: 1px solid var(--line); border-radius: 9px; padding: 15px; min-width: 0; }
+.stack { display: grid; gap: 13px; min-width: 0; }
+.split { display: grid; gap: 14px; grid-template-columns: repeat(2, minmax(0, 1fr)); }
+.section-head, .toolbar, .actions, .pills, .pager { display: flex; align-items: center; flex-wrap: wrap; gap: 8px; }
+.section-head { justify-content: space-between; }
+.section-head h2, .section-head h3 { overflow-wrap: anywhere; }
+.toolbar { gap: 12px; }
+.toolbar label, .review-box label { display: grid; gap: 4px; font-size: .83rem; color: var(--muted); }
+.toolbar .checkbox-label { display: flex; align-items: center; align-self: end; min-height: 39px; }
+.toolbar .question { flex: 1 1 220px; }
+input, select, textarea { max-width: 100%; min-width: 0; background: var(--field); border: 1px solid #475360; border-radius: 5px; color: var(--ink); padding: 7px 9px; }
+input[type="checkbox"] { accent-color: var(--accent); width: 17px; height: 17px; vertical-align: middle; }
+textarea { resize: vertical; width: 100%; min-height: 78px; }
+.button { background: #232b34; border: 1px solid #45515e; color: var(--ink); font-size: .83rem; font-weight: 580; border-radius: 5px; padding: 7px 10px; white-space: nowrap; }
+.button:hover:not(:disabled), .button[aria-pressed="true"] { border-color: var(--accent); color: var(--accent); }
+.button.primary { background: var(--accent); border-color: var(--accent); color: #102727; }
+.button.primary:hover { background: #b0efdf; }
+.button.small { padding: 4px 8px; }
+.text-button { color: var(--accent); background: transparent; border: 0; padding: 0; text-align: left; text-decoration: underline; text-underline-offset: 3px; white-space: normal; overflow-wrap: anywhere; }
+.tag { display: inline-flex; align-items: center; gap: 4px; border-radius: 4px; color: #dbe5ed; background: #29323e; border: 1px solid #3c4752; padding: 2px 7px; font-size: .76rem; line-height: 1.45; }
+.tag.danger { color: var(--danger); background: var(--danger-bg); border-color: #73464b; }
+.tag.warn { color: var(--warn); background: var(--warn-bg); border-color: #6a4d2d; }
+.tag.ok { color: var(--accent); background: var(--accent-bg); border-color: #39625c; }
+.finding-card { border-left: 3px solid #d09290; }
+.finding-card.grade-b { border-left-color: #dcb368; }
+.finding-card .finding-title { color: var(--ink); text-decoration-color: #b39b9f; }
+.finding-detail h3, .finding-title { overflow-wrap: anywhere; }
+.detail-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px 14px; margin: 0; }
+.detail-grid > div { min-width: 0; }
+.detail-grid dt { color: var(--muted); font-size: .8rem; }
+.detail-grid dd { margin: 1px 0 0; overflow-wrap: anywhere; white-space: pre-wrap; }
+.review-box { border-top: 1px solid var(--line); padding-top: 12px; }
+.review-box select { justify-self: start; }
+summary { cursor: pointer; font-weight: 650; }
+details[open] > summary { margin-bottom: 13px; }
+.scroll { overflow: auto; max-width: 100%; border: 1px solid var(--line); border-radius: 6px; }
+table { width: 100%; border-collapse: separate; border-spacing: 0; font-size: .85rem; text-align: left; }
+caption { color: var(--muted); padding: 8px; text-align: left; }
+th, td { padding: 8px 10px; vertical-align: top; border-bottom: 1px solid var(--line); overflow-wrap: anywhere; }
+th { color: var(--muted); background: #202833; font-weight: 640; }
+tbody tr:last-child td, tbody tr:last-child th { border-bottom: 0; }
+tbody tr:hover td { background: #202833; }
+.cell-id { min-width: 75px; font-family: var(--mono); }
+.pager { justify-content: flex-end; margin-top: 6px; font-size: .83rem; color: var(--muted); }
+.empty { color: var(--muted); }
+pre { margin: 0; padding: 10px 12px; background: var(--field); border: 1px solid var(--line); border-radius: 6px; overflow: auto; white-space: pre; font-size: .83rem; tab-size: 4; }
+.diff { max-height: 480px; }
+.diff span { display: block; min-height: 1.5em; }
+.diff-add { background: #1a3730; color: #a6f0c3; }
+.diff-remove { background: #44282d; color: #ffc0bc; }
+.diff-context { color: var(--muted); }
+.matrix { width: max-content; min-width: 100%; font-family: var(--mono); }
+.matrix th, .matrix td { min-width: 88px; white-space: nowrap; text-align: center; padding: 4px 7px; vertical-align: middle; }
+.matrix .signal-label { position: sticky; left: 0; z-index: 1; min-width: 125px; max-width: 300px; white-space: normal; text-align: left; }
+.matrix .selected { color: var(--accent); background: #233a39; }
+.matrix .signal-value { color: inherit; background: transparent; border: 1px solid transparent; border-radius: 4px; width: 100%; padding: 4px 6px; font-family: inherit; text-align: center; }
+.matrix th .signal-value { color: var(--accent); font-weight: 600; }
+.matrix .signal-value:hover { border-color: var(--accent); }
+.matrix .transition { box-shadow: inset 0 -2px #b8965c; }
+.matrix .reference-value { display: block; font-size: .69rem; color: var(--warn); }
+.matrix .wave { position: relative; display: block; height: 10px; margin: 0 -4px; border-left: 0 solid var(--accent); }
+.matrix .wave::after { position: absolute; inset: 0 0 auto; border-top: 1px solid var(--accent); content: ''; }
+.matrix .wave.low::after { inset: auto 0 0; }
+.matrix .wave.transition-wave { border-left-width: 1px; }
+.notice { position: fixed; right: 16px; bottom: 14px; max-width: min(460px, calc(100vw - 32px)); border-radius: 6px; color: var(--ink); background: #253d3d; border: 1px solid #4b8882; padding: 9px 13px; z-index: 5; box-shadow: 0 6px 28px #0d1117aa; }
+.notice:empty { display: none; }
+.spotlight:empty { display: none; }
+@media (max-width: 900px) {
+  .shell { display: block; }
+  .rail { position: static; height: auto; padding: 8px 12px; border-right: 0; border-bottom: 1px solid var(--line); }
+  .navigation { display: flex; width: max-content; }
+  .rail-footer { display: none; }
+  .navigation a { padding: 7px 9px; }
+  .topbar { position: static; }
+}
+@media (max-width: 570px) {
+  .topbar { padding: 9px 12px; flex-wrap: wrap; gap: 8px; }
+  .run-meta { order: 1; width: 100%; justify-content: flex-start; }
+  .metric-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .split, .detail-grid { grid-template-columns: minmax(0, 1fr); }
+  th, td { min-width: 80px; }
+}
+@media print {
+  :root { color-scheme: light; --canvas: white; --rail: white; --card: white; --ink: #161f28; --muted: #313b47; --line: #aab4bf; --accent: #144e48; }
+  .rail, #export-review, .notice, .review-box { display: none !important; }
+  .shell { display: block; }
+  .topbar { position: static; }
+  main { padding: 12px 0; }
+  .panel { break-inside: avoid; }
+}
+</style>
+</head>
+<body>
+  <a class="skip-link" href="#workspace">跳到报告内容</a>
+  <header class="topbar">
+    <a class="wordmark" href="#overview"><span class="brand-icon" aria-hidden="true"><i></i><i></i><i></i></span> RTL <span>Precheck</span></a>
+    <div id="run-meta" class="run-meta"></div>
+    <button type="button" class="button primary" id="export-review">导出 review.json</button>
+  </header>
+  <div class="shell">
+    <aside class="rail">
+      <nav class="navigation" aria-label="报告导航">
+        <a href="#overview" aria-controls="overview"><span aria-hidden="true" class="nav-icon">▥</span>概览</a>
+        <a href="#findings" aria-controls="findings"><span aria-hidden="true" class="nav-icon">◈</span>缺陷中心<span class="nav-count" id="finding-count"></span></a>
+        <a href="#stimuli" aria-controls="stimuli"><span aria-hidden="true" class="nav-icon">⇥</span>激励与测试点</a>
+        <a href="#timeline" aria-controls="timeline"><span aria-hidden="true" class="nav-icon">∿</span>信号时间轴</a>
+        <a href="#map" aria-controls="map"><span aria-hidden="true" class="nav-icon">⌘</span>设计地图</a>
+        <a href="#fixes" aria-controls="fixes"><span aria-hidden="true" class="nav-icon">⊞</span>修复与影响</a>
+        <a href="#gaps" aria-controls="gaps"><span aria-hidden="true" class="nav-icon">◇</span>缺口与续查</a>
+      </nav>
+      <div class="rail-footer"><span class="offline-dot" aria-hidden="true"></span>离线报告</div>
+    </aside>
+    <main id="workspace" tabindex="-1">
+      <section id="overview" class="view" aria-label="RTL 核查概览"></section>
+      <section id="findings" class="view" aria-label="缺陷中心" hidden></section>
+      <section id="stimuli" class="view" aria-label="激励与测试点" hidden></section>
+      <section id="timeline" class="view" aria-label="信号时间轴" hidden></section>
+      <section id="map" class="view" aria-label="设计地图" hidden></section>
+      <section id="fixes" class="view" aria-label="修复与影响" hidden></section>
+      <section id="gaps" class="view" aria-label="缺口与续查" hidden></section>
+      <p id="load-error" class="panel empty" role="alert" hidden>报告数据无法读取。请重新生成报告并检查输入。</p>
+      <noscript><p class="panel empty">请启用 JavaScript 以查看报告数据。</p></noscript>
+    </main>
+  </div>
+  <div id="notice" class="notice" role="status" aria-live="polite"></div>
+  <script id="data" type="application/json">{"run":"demo_slot","top":"bridge","config":"WIDTH=8","fingerprint":"4ff8915b4896f5d8d9db294d7002e0bc78b7edfd38eb92143854254486f74193","mode":"示例 · 同步单时钟 · 逐拍推演","instances":[{"path":"bridge","module":"bridge","source":"slot.sv:1","ports":"input logic clk, rst, flush, in_valid, out_ready,\n              input logic [7:0] in_data, output logic in_ready, out_valid,\n              output logic [7:0] out_data","parameters":""},{"path":"bridge.u_q","module":"slot","source":"slot.sv:4","ports":".*","parameters":""}],"links":[{"from":"bridge","to":"bridge.u_q","label":".*"}],"contracts":[{"id":"ORDER","kind":"spec","source":"spec.md:2–4","rule":"除复位和 flush 外，每个已接收值按序交付一次。沿前采样，允许同拍出入，阻塞时上游保持原值。"},{"id":"QUIET","kind":"assumption","source":"spec.md:2 未规定引脚电平","rule":"假设系统要求清空期间 in_ready 拉低。当前规范只禁止计入握手。"}],"points":[{"id":"BUF_UT_001","feature":"单项缓存保序","category":"握手与背压","risk":"高","target":"bridge.u_q · 满时背压后恢复","expected":"先交付 A，再交付 B","source":"spec.md:3"},{"id":"BUF_UT_002","feature":"清空优先级","category":"取消与恢复","risk":"高","target":"已有在途项时同步 flush","expected":"不交付旧项","source":"spec.md:2"},{"id":"BUF_UT_003","feature":"清空时接口电平","category":"模式配置","risk":"条件性","target":"flush 期间 in_ready","expected":"若要求钳低则为 0","source":"spec.md:2"}],"scenarios":[{"id":"STALL","status":"mismatch","stimulus":"复位 → A=0x11 → B=0x22 背压一拍 → 保持 B 并恢复 → 排空","tp":"BUF_UT_001","config":"WIDTH=8","steps":[{"cycle":"C0","instance":"bridge.u_q","source":"slot.sv:12","code":"if (rst || flush) out_valid \u003c= 0;","branch":"复位。未复位的数据无效","pre":{"rst":"1","flush":"0","in_valid":"0","in_ready":"X","in_data":"00","out_ready":"0","out_valid":"X","out_data":"XX"},"post":{"out_valid":"0","out_data":"XX"},"expected":"","observed":"","hits":["reset"]},{"cycle":"C1","instance":"bridge.u_q","source":"slot.sv:14","code":"if (in_valid) out_data \u003c= in_data;","branch":"入口握手，A=0x11 写入","pre":{"rst":"0","flush":"0","in_valid":"1","in_ready":"1","in_data":"11","out_ready":"0","out_valid":"0","out_data":"XX"},"post":{"out_valid":"1","out_data":"11"},"expected":"","observed":"","hits":[]},{"cycle":"C2","instance":"bridge.u_q","source":"slot.sv:14","code":"if (in_valid) out_data \u003c= in_data;","branch":"满且背压。B=0x22 未握手，写使能仍成立","pre":{"rst":"0","flush":"0","in_valid":"1","in_ready":"0","in_data":"22","out_ready":"0","out_valid":"1","out_data":"11"},"post":{"out_valid":"1","out_data":"22"},"expected":"","observed":"","hits":["write"]},{"cycle":"C3","instance":"bridge.u_q","source":"slot.sv:14","code":"if (in_valid) out_data \u003c= in_data;","branch":"沿前交付 B，误丢 A，同时接收 B","pre":{"rst":"0","flush":"0","in_valid":"1","in_ready":"1","in_data":"22","out_ready":"1","out_valid":"1","out_data":"22"},"post":{"out_valid":"1","out_data":"22"},"expected":"0x11","observed":"0x22","hits":[]},{"cycle":"C4","instance":"bridge.u_q","source":"slot.sv:13","code":"else if (in_ready) out_valid \u003c= in_valid;","branch":"交付 B，缓存变空","pre":{"rst":"0","flush":"0","in_valid":"0","in_ready":"1","in_data":"00","out_ready":"1","out_valid":"1","out_data":"22"},"post":{"out_valid":"0","out_data":"22"},"expected":"0x22","observed":"0x22","hits":[]}],"contract":"ORDER","compare":"STREAM"},{"id":"STREAM","status":"matched","stimulus":"A 后接 B，C2 不背压","tp":"BUF_UT_001","config":"WIDTH=8","steps":[{"cycle":"C0","instance":"bridge.u_q","source":"slot.sv:12","code":"if (rst || flush) out_valid \u003c= 0;","branch":"复位。未复位的数据无效","pre":{"rst":"1","flush":"0","in_valid":"0","in_ready":"X","in_data":"00","out_ready":"0","out_valid":"X","out_data":"XX"},"post":{"out_valid":"0","out_data":"XX"},"expected":"","observed":"","hits":["reset"]},{"cycle":"C1","instance":"bridge.u_q","source":"slot.sv:14","code":"if (in_valid) out_data \u003c= in_data;","branch":"入口握手，A=0x11 写入","pre":{"rst":"0","flush":"0","in_valid":"1","in_ready":"1","in_data":"11","out_ready":"0","out_valid":"0","out_data":"XX"},"post":{"out_valid":"1","out_data":"11"},"expected":"","observed":"","hits":[]},{"cycle":"C2","instance":"bridge.u_q","source":"slot.sv:14","code":"if (in_valid) out_data \u003c= in_data;","branch":"解除背压，交付 A 并接收 B","pre":{"rst":"0","flush":"0","in_valid":"1","in_ready":"1","in_data":"22","out_ready":"1","out_valid":"1","out_data":"11"},"post":{"out_valid":"1","out_data":"22"},"expected":"0x11","observed":"0x11","hits":[]},{"cycle":"C3","instance":"bridge.u_q","source":"slot.sv:13","code":"else if (in_ready) out_valid \u003c= in_valid;","branch":"交付 B，缓存变空","pre":{"rst":"0","flush":"0","in_valid":"0","in_ready":"1","in_data":"00","out_ready":"1","out_valid":"1","out_data":"22"},"post":{"out_valid":"0","out_data":"22"},"expected":"0x22","observed":"0x22","hits":[]}],"contract":"ORDER"},{"id":"CANCEL","status":"matched","stimulus":"接收 A 后 flush","tp":"BUF_UT_002","config":"WIDTH=8","steps":[{"cycle":"C0","instance":"bridge.u_q","source":"slot.sv:12","code":"if (rst || flush) out_valid \u003c= 0;","branch":"复位。未复位的数据无效","pre":{"rst":"1","flush":"0","in_valid":"0","in_ready":"X","in_data":"00","out_ready":"0","out_valid":"X","out_data":"XX"},"post":{"out_valid":"0","out_data":"XX"},"expected":"","observed":"","hits":["reset"]},{"cycle":"C1","instance":"bridge.u_q","source":"slot.sv:14","code":"if (in_valid) out_data \u003c= in_data;","branch":"入口握手，A=0x11 写入","pre":{"rst":"0","flush":"0","in_valid":"1","in_ready":"1","in_data":"11","out_ready":"0","out_valid":"0","out_data":"XX"},"post":{"out_valid":"1","out_data":"11"},"expected":"","observed":"","hits":[]},{"cycle":"C2","instance":"bridge.u_q","source":"slot.sv:12","code":"if (rst || flush) out_valid \u003c= 0;","branch":"flush 清空，无有效输出","pre":{"rst":"0","flush":"1","in_valid":"0","in_ready":"0","in_data":"00","out_ready":"0","out_valid":"1","out_data":"11"},"post":{"out_valid":"0","out_data":"11"},"expected":"valid=0（沿后）","observed":"valid=0（沿后）","hits":["reset"]}],"contract":"ORDER"},{"id":"PATCH","status":"hypothetical","stimulus":"复位 → A=0x11 → B=0x22 背压一拍 → 保持 B 并恢复 → 排空","tp":"BUF_UT_001","config":"WIDTH=8","steps":[{"cycle":"C0","instance":"bridge.u_q","source":"slot.sv:12","code":"if (rst || flush) out_valid \u003c= 0;","branch":"复位。未复位的数据无效","pre":{"rst":"1","flush":"0","in_valid":"0","in_ready":"X","in_data":"00","out_ready":"0","out_valid":"X","out_data":"XX"},"post":{"out_valid":"0","out_data":"XX"},"expected":"","observed":"","hits":["reset"]},{"cycle":"C1","instance":"bridge.u_q","source":"slot.sv:14","code":"if (in_valid && in_ready) out_data \u003c= in_data;","branch":"入口握手，A=0x11 写入","pre":{"rst":"0","flush":"0","in_valid":"1","in_ready":"1","in_data":"11","out_ready":"0","out_valid":"0","out_data":"XX"},"post":{"out_valid":"1","out_data":"11"},"expected":"","observed":"","hits":[]},{"cycle":"C2","instance":"bridge.u_q","source":"slot.sv:14","code":"if (in_valid && in_ready) out_data \u003c= in_data;","branch":"B 未被接受，保留 A","pre":{"rst":"0","flush":"0","in_valid":"1","in_ready":"0","in_data":"22","out_ready":"0","out_valid":"1","out_data":"11"},"post":{"out_valid":"1","out_data":"11"},"expected":"","observed":"","hits":[]},{"cycle":"C3","instance":"bridge.u_q","source":"slot.sv:14","code":"if (in_valid && in_ready) out_data \u003c= in_data;","branch":"解除背压，交付 A 并接收 B","pre":{"rst":"0","flush":"0","in_valid":"1","in_ready":"1","in_data":"22","out_ready":"1","out_valid":"1","out_data":"11"},"post":{"out_valid":"1","out_data":"22"},"expected":"0x11","observed":"0x11","hits":[]},{"cycle":"C4","instance":"bridge.u_q","source":"slot.sv:13","code":"else if (in_ready) out_valid \u003c= in_valid;","branch":"交付 B，缓存变空","pre":{"rst":"0","flush":"0","in_valid":"0","in_ready":"1","in_data":"00","out_ready":"1","out_valid":"1","out_data":"22"},"post":{"out_valid":"0","out_data":"22"},"expected":"0x22","observed":"0x22","hits":[]}],"contract":"ORDER"},{"id":"PATCH_STREAM","status":"hypothetical","stimulus":"A 后接 B，C2 不背压","tp":"BUF_UT_001","config":"WIDTH=8","steps":[{"cycle":"C0","instance":"bridge.u_q","source":"slot.sv:12","code":"if (rst || flush) out_valid \u003c= 0;","branch":"复位。未复位的数据无效","pre":{"rst":"1","flush":"0","in_valid":"0","in_ready":"X","in_data":"00","out_ready":"0","out_valid":"X","out_data":"XX"},"post":{"out_valid":"0","out_data":"XX"},"expected":"","observed":"","hits":["reset"]},{"cycle":"C1","instance":"bridge.u_q","source":"slot.sv:14","code":"if (in_valid && in_ready) out_data \u003c= in_data;","branch":"入口握手，A=0x11 写入","pre":{"rst":"0","flush":"0","in_valid":"1","in_ready":"1","in_data":"11","out_ready":"0","out_valid":"0","out_data":"XX"},"post":{"out_valid":"1","out_data":"11"},"expected":"","observed":"","hits":[]},{"cycle":"C2","instance":"bridge.u_q","source":"slot.sv:14","code":"if (in_valid && in_ready) out_data \u003c= in_data;","branch":"解除背压，交付 A 并接收 B","pre":{"rst":"0","flush":"0","in_valid":"1","in_ready":"1","in_data":"22","out_ready":"1","out_valid":"1","out_data":"11"},"post":{"out_valid":"1","out_data":"22"},"expected":"0x11","observed":"0x11","hits":[]},{"cycle":"C3","instance":"bridge.u_q","source":"slot.sv:13","code":"else if (in_ready) out_valid \u003c= in_valid;","branch":"交付 B，缓存变空","pre":{"rst":"0","flush":"0","in_valid":"0","in_ready":"1","in_data":"00","out_ready":"1","out_valid":"1","out_data":"22"},"post":{"out_valid":"0","out_data":"22"},"expected":"0x22","observed":"0x22","hits":[]}],"contract":"ORDER"},{"id":"PATCH_CANCEL","status":"hypothetical","stimulus":"接收 A 后 flush","tp":"BUF_UT_002","config":"WIDTH=8","steps":[{"cycle":"C0","instance":"bridge.u_q","source":"slot.sv:12","code":"if (rst || flush) out_valid \u003c= 0;","branch":"复位。未复位的数据无效","pre":{"rst":"1","flush":"0","in_valid":"0","in_ready":"X","in_data":"00","out_ready":"0","out_valid":"X","out_data":"XX"},"post":{"out_valid":"0","out_data":"XX"},"expected":"","observed":"","hits":["reset"]},{"cycle":"C1","instance":"bridge.u_q","source":"slot.sv:14","code":"if (in_valid && in_ready) out_data \u003c= in_data;","branch":"入口握手，A=0x11 写入","pre":{"rst":"0","flush":"0","in_valid":"1","in_ready":"1","in_data":"11","out_ready":"0","out_valid":"0","out_data":"XX"},"post":{"out_valid":"1","out_data":"11"},"expected":"","observed":"","hits":[]},{"cycle":"C2","instance":"bridge.u_q","source":"slot.sv:12","code":"if (rst || flush) out_valid \u003c= 0;","branch":"flush 清空，无有效输出","pre":{"rst":"0","flush":"1","in_valid":"0","in_ready":"0","in_data":"00","out_ready":"0","out_valid":"1","out_data":"11"},"post":{"out_valid":"0","out_data":"11"},"expected":"valid=0（沿后）","observed":"valid=0（沿后）","hits":["reset"]}],"contract":"ORDER"},{"id":"RECOVER","status":"planned","stimulus":"flush 与新事务同时到达，下一拍重新握手","tp":"BUF_UT_002","config":"WIDTH=8","steps":[],"contract":"ORDER","reason":"示例保留续查任务"},{"id":"QUIET_FULL","config":"WIDTH=8","tp":"BUF_UT_003","status":"traced","stimulus":"满状态下插入 flush，out_ready=0","steps":[{"cycle":"C0","instance":"bridge.u_q","source":"slot.sv:12","code":"if (rst || flush) out_valid \u003c= 0;","branch":"复位。未复位的数据无效","pre":{"rst":"1","flush":"0","in_valid":"0","in_ready":"X","in_data":"00","out_ready":"0","out_valid":"X","out_data":"XX"},"post":{"out_valid":"0","out_data":"XX"},"expected":"","observed":"","hits":["reset"]},{"cycle":"C1","instance":"bridge.u_q","source":"slot.sv:14","code":"if (in_valid) out_data \u003c= in_data;","branch":"入口握手，A=0x11 写入","pre":{"rst":"0","flush":"0","in_valid":"1","in_ready":"1","in_data":"11","out_ready":"0","out_valid":"0","out_data":"XX"},"post":{"out_valid":"1","out_data":"11"},"expected":"","observed":"","hits":[]},{"cycle":"C2","instance":"bridge.u_q","source":"slot.sv:10","code":"assign in_ready = !out_valid || out_ready;","branch":"沿前观察 ready。flush 不参与组合译码","pre":{"rst":"0","flush":"1","in_valid":"0","in_ready":"0","in_data":"00","out_ready":"0","out_valid":"1","out_data":"11"},"post":{"out_valid":"0","out_data":"11"},"expected":"0","observed":"0","hits":[]}],"contract":"QUIET","reason":"需确认清空时的电平约束","compare":""},{"id":"QUIET_EMPTY","config":"WIDTH=8","tp":"BUF_UT_003","status":"mismatch","stimulus":"空状态下插入 flush，out_ready=0","steps":[{"cycle":"C0","instance":"bridge.u_q","source":"slot.sv:12","code":"if (rst || flush) out_valid \u003c= 0;","branch":"复位。未复位的数据无效","pre":{"rst":"1","flush":"0","in_valid":"0","in_ready":"X","in_data":"00","out_ready":"0","out_valid":"X","out_data":"XX"},"post":{"out_valid":"0","out_data":"XX"},"expected":"","observed":"","hits":["reset"]},{"cycle":"C1","instance":"bridge.u_q","source":"slot.sv:13","code":"else if (in_ready) out_valid \u003c= in_valid;","branch":"保持空闲","pre":{"rst":"0","flush":"0","in_valid":"0","in_ready":"1","in_data":"00","out_ready":"0","out_valid":"0","out_data":"XX"},"post":{"out_valid":"0","out_data":"XX"},"expected":"","observed":"","hits":[]},{"cycle":"C2","instance":"bridge.u_q","source":"slot.sv:10","code":"assign in_ready = !out_valid || out_ready;","branch":"沿前观察 ready。flush 不参与组合译码","pre":{"rst":"0","flush":"1","in_valid":"0","in_ready":"1","in_data":"00","out_ready":"0","out_valid":"0","out_data":"XX"},"post":{"out_valid":"0","out_data":"XX"},"expected":"0","observed":"1","hits":[]}],"contract":"QUIET","reason":"需确认清空时的电平约束","compare":"QUIET_FULL"}],"findings":[{"id":"BUF-001","grade":"A","severity":"高","title":"背压时未接收的 B 覆盖了缓存中的 A","root":"数据写使能只看 in_valid，未检查 in_ready。有效位在 C2 保持，数据却更新。","source":"slot.sv:14","instance":"bridge.u_q","contract":"ORDER","scenario":"STALL","related":[],"first":"C2","failure":"C3","impact":"顶层交付序列由 11、22 变成 22、22。丢失 A 并重复交付 B。","legal":"从复位可达。B 自 C2 保持到 C3 握手，期间没有 flush。","minimal":"仅需 A、B 两个不同值和一拍背压。C3 已可观察，C4 展示重复后果。","refutation":"STREAM 仅去除阻塞，C2 正常交付 A。顶层直连，无取消、旁路或重排。","review":"按接受队列复核，C3 沿前唯一在途项是 A。反查 out_data 的最后写点却是 C2 的 B。","fix":{"rationale":"沿用现有接收条件，保留同拍出入。不要改成仅在空闲时写，否则会丢失替换项。","diff":"--- a/slot.sv\n+++ b/slot.sv\n@@ -14 +14 @@\n-    if (in_valid) out_data \u003c= in_data;\n+    if (in_valid && in_ready) out_data \u003c= in_data;","scenario":"PATCH","checks":[{"target":"背压恢复 · PATCH","result":"C2 保留 11，C3 交付 11 并接收 22，C4 交付 22。"},{"target":"满吞吐 · PATCH_STREAM","result":"C2 同拍出入保留，未引入空拍。"},{"target":"清空 · PATCH_CANCEL","result":"有效位置零，数据无效。并发新请求仍待查。"},{"target":"跨实例与配置","result":"本示例只实例化一次，宽度固定 8 位。输出直连顶层，无其他消费者。"}]}},{"id":"ASK-001","grade":"B","severity":"待确认","title":"清空时是否要求入口 ready 拉低","root":"空缓存时 in_ready 由 !out_valid 拉高，未受 flush 约束。","source":"slot.sv:10","instance":"bridge.u_q","contract":"QUIET","scenario":"QUIET_EMPTY","related":[],"first":"C2","failure":"C2","impact":"仅当系统接口有静默要求时存在引脚电平差异。","legal":"复位后保持空闲，再插入 flush。","minimal":"空状态、flush=1、无输入事务即可。","refutation":"若双方在 flush 屏蔽握手且对电平无要求，该行为合法。","assumption":"集成方是否要求 flush 时 ready 必须为 0？请核对接口集成约束。","review":"沿前回查组合译码，满状态对照为 0，空状态为 1。未据此断言丢包。"}],"gaps":[{"target":"RECOVER","reason":"未推演 flush 与新请求并发","next":"翻转 CANCEL 的 C2.in_valid，C3 重新提交"}],"branches":[{"id":"reset","condition":"rst || flush","source":"slot.sv:12","status":"hit","scenario":"CANCEL"},{"id":"write","condition":"in_valid && !in_ready 时仍写","source":"slot.sv:14","status":"hit","scenario":"STALL"},{"id":"recover","condition":"flush 与输入竞争后恢复","source":"slot.sv:12","status":"open"}]}</script>
+  <script>(() => {
+  'use strict';
+
+  const select = (query) => document.querySelector(query);
+  const all = (query) => [...document.querySelectorAll(query)];
+  const list = (value) => Array.isArray(value) ? value : [];
+  const text = (value) => value === undefined || value === null ? '' : String(value);
+  const visible = (value) => text(value) || '—';
+  const values = (array) => [...new Set(array.filter(Boolean))];
+  const views = ['overview', 'findings', 'stimuli', 'timeline', 'map', 'fixes', 'gaps'];
+  const statusNames = {
+    planned: '待推演', traced: '已推演', matched: '与预期一致', mismatch: '与预期不一致',
+    blocked: '受阻', hypothetical: '修复后推演', hit: '已命中', open: '待覆盖'
+  };
+  const decisions = {
+    pending: '待复核', confirmed: '确认', intent: '设计预期', false_positive: '误报', spec: '需补规格'
+  };
+
+  let data;
+  try {
+    data = JSON.parse(select('#data').textContent);
+    if (!data || typeof data !== 'object' || Array.isArray(data)) throw new Error('invalid report');
+  } catch {
+    select('#load-error').hidden = false;
+    select('#export-review').disabled = true;
+    return;
+  }
+
+  const scenarios = list(data.scenarios);
+  const points = list(data.points);
+  const instances = list(data.instances);
+  const contracts = list(data.contracts);
+  const scenarioById = new Map(scenarios.map((item) => [item.id, item]));
+  const contractById = new Map(contracts.map((item) => [item.id, item]));
+  const instanceByPath = new Map(instances.map((item) => [item.path, item]));
+  const findings = list(data.findings);
+  const findingsA = findings.filter((item) => item.grade === 'A');
+  const findingsB = findings.filter((item) => item.grade === 'B');
+  const findingById = new Map(findings.map((item) => [item.id, item]));
+  const fixes = findings.filter((item) => item.fix);
+  const picked = new Set();
+  const decisionsById = new Map();
+  const storageKey = data.run && data.fingerprint
+    ? 'rtl-precheck-review:' + JSON.stringify([data.run, data.fingerprint])
+    : null;
+  let selectedFinding = '';
+  let selectedInstance = '';
+  let selectedFix = '';
+  let selectedScenario = (scenarios.find((item) => list(item.steps).length) || scenarios[0] || {}).id;
+  let comparison = null;
+  let stepIndex = 0;
+  let signalPage = 0;
+  let phase = 'both';
+  let noticeTimer;
+
+  try {
+    const saved = storageKey && JSON.parse(localStorage.getItem(storageKey));
+    if (saved) {
+      list(saved.decisions).forEach((item) => {
+        if (findingById.has(item.id) && Object.hasOwn(decisions, item.decision)) {
+          decisionsById.set(item.id, { id: item.id, decision: item.decision, note: text(item.note) });
+        }
+      });
+      list(saved.scenarios).filter((id) => scenarioById.has(id)).forEach((id) => picked.add(id));
+    }
+  } catch {
+    // A file URL may have storage disabled, and review export still works.
+  }
+
+  function element(tag, className, ...children) {
+    const target = document.createElement(tag);
+    if (className) target.className = className;
+    children.flat().forEach((child) => {
+      if (child !== null && child !== undefined) target.append(child);
+    });
+    return target;
+  }
+
+  function button(label, handler, className = 'button') {
+    const target = element('button', className, label);
+    target.type = 'button';
+    target.addEventListener('click', handler);
+    return target;
+  }
+
+  function badge(label, tone) {
+    return element('span', 'tag' + (tone ? ' ' + tone : ''), label);
+  }
+
+  function status(value) {
+    const tone = { mismatch: 'danger', blocked: 'warn', open: 'warn', hit: 'ok', matched: 'ok' };
+    return badge(statusNames[value] || visible(value), tone[value]);
+  }
+
+  function heading(title, description) {
+    const h1 = element('h1', '', title);
+    h1.tabIndex = -1;
+    return element('header', 'page-heading', h1, description ? element('p', '', description) : null);
+  }
+
+  function section(title, ...body) {
+    return element('section', 'panel stack', element('h2', '', title), ...body);
+  }
+
+  function facts(entries) {
+    const rows = entries.filter(([, value]) => value instanceof Node || text(value));
+    if (!rows.length) return element('p', 'empty', '没有记录。');
+    return element('dl', 'detail-grid', rows.map(([label, value]) =>
+      element('div', '', element('dt', '', label), element('dd', '', value))
+    ));
+  }
+
+  function source(value) {
+    return value ? element('code', 'path', value) : null;
+  }
+
+  function table(headers, items, cellValues, label) {
+    const header = element('tr', '', headers.map((item) => {
+      const cell = element('th', '', item);
+      cell.scope = 'col';
+      return cell;
+    }));
+    const rows = items.map((item) => element('tr', '', cellValues(item).map((value) =>
+      element('td', '', value === undefined || value === null || value === '' ? '—' : value)
+    )));
+    const scroll = element('div', 'scroll', element('table', '', element('thead', '', header), element('tbody', '', rows)));
+    scroll.tabIndex = 0;
+    scroll.setAttribute('role', 'region');
+    scroll.setAttribute('aria-label', label);
+    return scroll;
+  }
+
+  function empty(message) {
+    return element('p', 'empty', message);
+  }
+
+  function pageList(host, items, render, label, initial = 0, size = 12) {
+    let page = Math.max(0, Math.min(initial, Math.ceil(items.length / size) - 1));
+    function update(moveFocus) {
+      const first = page * size;
+      const last = Math.min(first + size, items.length);
+      const previous = button('上一页', () => { page -= 1; update('previous'); }, 'button small');
+      const next = button('下一页', () => { page += 1; update('next'); }, 'button small');
+      previous.disabled = page === 0;
+      next.disabled = last >= items.length;
+      previous.setAttribute('aria-label', label + '上一页');
+      next.setAttribute('aria-label', label + '下一页');
+      const count = element('span', 'mono', (first + 1) + '–' + last + ' / ' + items.length);
+      count.setAttribute('aria-live', 'polite');
+      host.replaceChildren(
+        render(items.slice(first, last), first),
+        items.length > size ? element('div', 'pager', previous, count, next) : document.createTextNode('')
+      );
+      if (moveFocus === 'previous') (previous.disabled ? next : previous).focus();
+      if (moveFocus === 'next') (next.disabled ? previous : next).focus();
+    }
+    if (items.length) update();
+    else host.replaceChildren(empty('没有符合条件的记录。'));
+  }
+
+  function picklist(label, options, current, onchange) {
+    const field = element('select', '');
+    options.forEach(([value, caption]) => {
+      const option = element('option', '', caption);
+      option.value = value;
+      field.append(option);
+    });
+    field.value = current;
+    field.addEventListener('change', () => onchange(field.value));
+    return element('label', '', label, field);
+  }
+
+  function search(label, placeholder, onchange) {
+    const input = element('input', '');
+    input.type = 'search';
+    input.placeholder = placeholder;
+    input.addEventListener('input', () => onchange(input.value.trim().toLowerCase()));
+    return element('label', 'question', label, input);
+  }
+
+  function match(query, ...parts) {
+    return !query || parts.some((value) => text(value).toLowerCase().includes(query));
+  }
+
+  function notice(message) {
+    clearTimeout(noticeTimer);
+    select('#notice').textContent = message;
+    noticeTimer = setTimeout(() => { select('#notice').textContent = ''; }, 3000);
+  }
+
+  function openView(view, focus = true) {
+    views.forEach((id) => { document.getElementById(id).hidden = id !== view; });
+    all('.navigation a').forEach((link) => {
+      if (link.hash === '#' + view) link.setAttribute('aria-current', 'page');
+      else link.removeAttribute('aria-current');
+    });
+    if (focus) {
+      const h1 = select('#' + view + ' h1');
+      if (h1) h1.focus({ preventScroll: true });
+      window.scrollTo(0, 0);
+    }
+  }
+
+  function go(view) {
+    if (location.hash !== '#' + view) history.pushState(null, '', '#' + view);
+    openView(view);
+  }
+
+  function navigateFromHash(focus = true) {
+    const hash = location.hash.slice(1);
+    if (hash === 'workspace') return;
+    openView(views.includes(hash) ? hash : 'overview', focus);
+  }
+
+  function currentReview() {
+    return {
+      run: text(data.run),
+      fingerprint: text(data.fingerprint),
+      decisions: [...decisionsById.values()],
+      scenarios: [...picked]
+    };
+  }
+
+  function persist() {
+    if (!storageKey) return;
+    try {
+      localStorage.setItem(storageKey, JSON.stringify(currentReview()));
+    } catch {
+      // Storage is optional because the file itself can export the review.
+    }
+  }
+
+  function exportReview() {
+    const payload = new Blob([JSON.stringify(currentReview(), null, 2) + '\n'], { type: 'application/json' });
+    const href = URL.createObjectURL(payload);
+    const download = element('a', '');
+    download.href = href;
+    download.download = 'review.json';
+    document.body.append(download);
+    download.click();
+    download.remove();
+    setTimeout(() => URL.revokeObjectURL(href), 1000);
+    notice('已生成 review.json。');
+  }
+
+  async function copyEvidence(item) {
+    const scenario = scenarioById.get(item.scenario);
+    const contract = contractById.get(item.contract);
+    const cycles = list(scenario && scenario.steps).filter((step) =>
+      [item.first, item.failure].filter(Boolean).map(text).includes(text(step.cycle))
+    );
+    const lines = [
+      ['缺陷', item.id + ' ' + visible(item.title)], ['等级', item.grade],
+      ['源码', item.source], ['实例', item.instance], ['场景', item.scenario],
+      ['规格', contract ? [contract.id, contract.rule, contract.source].filter(Boolean).join(' · ') : item.contract],
+      ['根因', item.root], ['首次偏离', item.first], ['失败周期', item.failure],
+      ['激励合法性', item.legal], ['最小激励', item.minimal], ['假设', item.assumption],
+      ['影响', item.impact], ['反证条件', item.refutation], ['复核', item.review]
+    ].filter(([, value]) => text(value)).map(([label, value]) => label + '：' + value);
+    for (const step of cycles) {
+      lines.push('周期 ' + visible(step.cycle) + ' · ' + visible(step.source),
+        '沿前 ' + JSON.stringify(step.pre || {}), '沿后 ' + JSON.stringify(step.post || {}),
+        '分支 ' + visible(step.branch), '期望 ' + visible(step.expected), '观察 ' + visible(step.observed));
+      if (step.code) lines.push(step.code);
+    }
+    const evidence = lines.join('\n');
+    try {
+      await navigator.clipboard.writeText(evidence);
+      notice('已复制缺陷证据。');
+    } catch {
+      const field = element('textarea', '');
+      field.setAttribute('aria-label', '缺陷证据文本');
+      field.value = evidence;
+      const restore = document.activeElement;
+      document.body.append(field);
+      field.select();
+      let copied = false;
+      try { copied = document.execCommand('copy'); } catch { /* Clipboard may be unavailable. */ }
+      if (copied) {
+        field.remove();
+        restore.focus();
+        notice('已复制缺陷证据。');
+      } else {
+        const dialog = element('dialog', 'panel stack', element('h2', '', '复制缺陷证据'), field);
+        dialog.append(button('关闭', () => dialog.close()));
+        dialog.addEventListener('close', () => { dialog.remove(); restore.focus(); }, { once: true });
+        document.body.append(dialog);
+        dialog.showModal();
+        field.select();
+      }
+    }
+  }
+
+  function reviewBox(item) {
+    const saved = decisionsById.get(item.id) || { id: item.id, decision: 'pending', note: '' };
+    const note = element('textarea', '');
+    note.value = saved.note;
+    function save(update) {
+      decisionsById.set(item.id, { ...(decisionsById.get(item.id) || saved), ...update });
+      persist();
+    }
+    note.addEventListener('input', () => save({ note: note.value }));
+    return element('div', 'review-box stack',
+      picklist('复核标记', Object.entries(decisions), saved.decision, (decision) => {
+        save({ decision });
+        notice('已更新 ' + item.id + ' 的复核标记。');
+      }),
+      element('label', '', '复核备注', note)
+    );
+  }
+
+  function openFinding(id) {
+    selectedFinding = id;
+    renderFindings();
+    go('findings');
+    const detail = select('#finding-detail');
+    if (detail) detail.scrollIntoView({ block: 'nearest' });
+  }
+
+  function openFix(id) {
+    selectedFix = id;
+    renderFixes();
+    go('fixes');
+  }
+
+  function pointLink(id) {
+    const item = scenarioById.get(id);
+    return item ? button(id, () => showTimeline(id), 'text-button') : visible(id);
+  }
+
+  function instanceLink(path) {
+    if (!instanceByPath.has(path)) return source(path);
+    return button(path, () => {
+      selectedInstance = path;
+      renderMap();
+      go('map');
+    }, 'text-button mono');
+  }
+
+  function itemLabels(item) {
+    return element('div', 'pills',
+      badge(item.grade + ' 类', item.grade === 'A' ? 'danger' : 'warn'),
+      badge(item.id), item.severity ? badge(item.severity) : null
+    );
+  }
+
+  function findingCard(item) {
+    return element('article', 'panel stack finding-card' + (item.grade === 'B' ? ' grade-b' : ''),
+      itemLabels(item),
+      element('h3', '', button(item.title || item.id, () => openFinding(item.id), 'text-button finding-title')),
+      item.root ? element('p', '', item.root) : null,
+      source(item.source),
+      element('div', 'actions',
+        scenarioById.has(item.scenario) ? button('查看逐拍证据', () => showTimeline(item.scenario, '', item.failure || item.first), 'button small') : null,
+        button('复制证据', () => copyEvidence(item), 'button small')
+      )
+    );
+  }
+
+  function renderOverview() {
+    const root = select('#overview');
+    const primary = element('div', 'stack');
+    const review = element('div', 'stack');
+    const counts = [
+      [findingsA.length, 'A 类缺陷', 'danger', () => { if (findingsA.length) openFinding(findingsA[0].id); else go('findings'); }],
+      [scenarios.filter(s => ['matched','mismatch','traced'].includes(s.status)).length, '已推演场景', '', () => go('stimuli')],
+      [scenarios.filter(s => ['matched','mismatch'].includes(s.status) &&
+        list(data.contracts).some(c => c.id === s.contract && c.kind !== 'assumption')).length, '已比对场景', '', () => go('stimuli')],
+      [list(data.gaps).length, '续查缺口', '', () => go('gaps')]
+    ].map(([value, label, tone, handler]) => {
+      const card = button('', handler, 'metric ' + tone);
+      card.append(element('strong', '', text(value)), element('span', '', label));
+      return card;
+    });
+
+    primary.append(element('div', 'section-head', element('h2', '', 'A 类缺陷'),
+      button('进入缺陷中心', () => go('findings'), 'button small')));
+    const primaryList = element('div', 'stack');
+    primary.append(primaryList);
+    pageList(primaryList, findingsA, (items) => element('div', 'stack', items.map(findingCard)), 'A 类缺陷');
+    if (!findingsA.length) primaryList.replaceChildren(section('当前没有 A 类缺陷', empty('仍可查看已推演场景和续查缺口。')));
+    pageList(review, findingsB, (items) => element('div', 'stack', items.map(findingCard)), 'B 类待复核');
+    const run = facts([
+      ['运行', data.run], ['输入指纹', data.fingerprint], ['模式', data.mode],
+      ['配置', data.config], ['顶层', data.top]
+    ]);
+    root.replaceChildren(
+      heading('RTL 核查概览', 'AI 源码推演，未经仿真。' + points.length + ' 个测试点 · ' + scenarios.filter(s => ['planned','blocked'].includes(s.status)).length + ' 个场景待完成 · ' + list(data.branches).filter(b => b.status !== 'hit').length + ' 项分支待查'),
+      element('div', 'metric-grid', counts), primary,
+      element('details', 'panel', element('summary', '', 'B 类待复核（' + findingsB.length + '）'), review),
+      section('运行信息', run)
+    );
+  }
+
+  function findingDetail(item) {
+    if (!item) return section('缺陷详情', empty('选择一条缺陷以查看证据。'));
+    const node = element('section', 'panel stack finding-detail');
+    node.id = 'finding-detail';
+    const title = element('h2', '', item.title || item.id);
+    title.tabIndex = -1;
+    const itemContract = contractById.get(item.contract);
+    node.append(
+      element('div', 'section-head', title, itemLabels(item)),
+      facts([
+        ['根因', item.root], ['影响', item.impact],
+        ['源码', source(item.source)], ['实例', instanceLink(item.instance)],
+        ['证据场景', pointLink(item.scenario)],
+        ['规格契约', itemContract ? element('span', '', itemContract.id + ' · ' + itemContract.rule,
+          itemContract.source ? element('div', 'path mono', itemContract.source) : null) : item.contract],
+        ['首次偏离周期', item.first], ['失败周期', item.failure],
+        ['合法激励', item.legal], ['最小复现激励', item.minimal],
+        ['依赖假设', item.assumption], ['反证条件', item.refutation],
+        ['复核记录', item.review],
+        ['关联记录', list(item.related).length ? element('span', 'pills', item.related.map((id) =>
+          findingById.has(id) ? button(id, () => openFinding(id), 'text-button mono') : badge(id)
+        )) : null]
+      ]),
+      element('div', 'actions',
+        scenarioById.has(item.scenario) ? button('打开故障周期', () => showTimeline(item.scenario, '', item.failure || item.first)) : null,
+        item.fix ? button('查看修复与影响', () => openFix(item.id)) : null,
+        button('复制证据', () => copyEvidence(item))
+      ),
+      reviewBox(item)
+    );
+    return node;
+  }
+
+  function renderFindings() {
+    const root = select('#findings');
+    const body = element('div', 'stack');
+    const detail = element('div', '');
+    let term = '';
+    const initial = findingById.get(selectedFinding) || findingsA[0];
+    let grade = initial?.grade || 'A';
+    if (initial) selectedFinding = initial.id;
+    function refresh() {
+      const relevant = findingsA.concat(findingsB).filter((item) =>
+        (!grade || item.grade === grade) && match(term, item.id, item.title, item.root, item.instance, item.source, item.severity)
+      );
+      pageList(body, relevant, (items) => table(['缺陷', '等级', '源码'], items, (item) => [
+        button(item.id + ' · ' + visible(item.title), () => {
+          selectedFinding = item.id;
+          detail.replaceChildren(findingDetail(item));
+          detail.querySelector('h2').focus();
+        }, 'text-button'),
+        badge(item.grade + ' 类', item.grade === 'A' ? 'danger' : 'warn'),
+        source(item.source)
+      ], '缺陷列表'), '缺陷');
+    }
+    root.replaceChildren(
+      heading('缺陷中心', '查看根因、规格约束、复现激励并保存复核意见。'),
+      element('div', 'panel stack',
+        element('div', 'toolbar', search('查找缺陷', '编号、标题、实例或源码', (value) => { term = value; refresh(); }),
+          picklist('缺陷等级', [['', '全部'], ['A', 'A 类'], ['B', 'B 类']], grade, (value) => { grade = value; refresh(); })),
+        body
+      ),
+      detail
+    );
+    detail.replaceChildren(findingDetail(initial));
+    refresh();
+  }
+  function pickScenario(item) {
+    const input = element('input', '');
+    input.type = 'checkbox';
+    input.checked = picked.has(item.id);
+    input.dataset.pickScenario = item.id;
+    input.setAttribute('aria-label', '导出场景 ' + item.id);
+    input.addEventListener('change', () => {
+      if (input.checked) picked.add(item.id);
+      else picked.delete(item.id);
+      all('[data-pick-scenario]').forEach((checkbox) => {
+        if (checkbox.dataset.pickScenario === item.id) checkbox.checked = input.checked;
+      });
+      updateExportCount();
+      persist();
+    });
+    return input;
+  }
+
+  function updateExportCount() {
+    select('#export-review').textContent = picked.size
+      ? '导出 review.json（' + picked.size + ' 个场景）'
+      : '导出 review.json';
+  }
+
+  function renderStimuli() {
+    const root = select('#stimuli');
+    const rows = element('div', 'stack');
+    const testPoints = element('div', 'stack');
+    const pointOptions = values(points.map((item) => item.id).concat(scenarios.map((item) => item.tp)));
+    let term = '';
+    let config = '';
+    let filterStatus = '';
+    let filterPoint = '';
+    const pointField = picklist('测试点', [['', '全部'], ...pointOptions.map((id) => [id, id])], '', (value) => {
+      filterPoint = value;
+      refresh();
+    });
+    function refresh() {
+      const filtered = scenarios.filter((item) =>
+        (!config || config === item.config) && (!filterStatus || filterStatus === item.status) &&
+        (!filterPoint || filterPoint === item.tp) &&
+        match(term, item.id, item.tp, item.stimulus, item.reason, item.config)
+      );
+      pageList(rows, filtered, (items) => table(
+        ['导出', '场景', '测试点', '配置', '激励', '状态 / 原因'], items,
+        (item) => [pickScenario(item), pointLink(item.id), item.tp, item.config, item.stimulus,
+          element('div', 'stack', status(item.status), item.reason || null)], '场景列表'), '激励场景');
+    }
+    pageList(testPoints, points, (items) => table(
+      ['测试点', '功能 / 类别', '风险', '目标', '期望', '源码'], items,
+      (item) => [
+        button(item.id, () => {
+          filterPoint = item.id;
+          pointField.querySelector('select').value = item.id;
+          refresh();
+          root.querySelector('.toolbar').scrollIntoView({ block: 'nearest' });
+        }, 'text-button mono'),
+        [item.feature, item.category].filter(Boolean).join(' / '), item.risk, item.target, item.expected, source(item.source)
+      ], '测试点列表'), '测试点');
+    root.replaceChildren(
+      heading('激励与测试点', '按配置、状态和测试点筛选场景。勾选所需场景后可随复核结果一起导出。'),
+      section('场景',
+        element('div', 'toolbar', search('查找场景', '场景编号、激励或原因', (value) => { term = value; refresh(); }),
+          picklist('配置', [['', '全部'], ...values(scenarios.map((item) => item.config)).map((value) => [value, value])], '',
+            (value) => { config = value; refresh(); }),
+          picklist('状态', [['', '全部'], ...values(scenarios.map((item) => item.status)).map((value) => [value, statusNames[value] || value])], '',
+            (value) => { filterStatus = value; refresh(); }),
+          pointField), rows),
+      section('测试点', testPoints)
+    );
+    refresh();
+  }
+
+  function showTimeline(id, compare = '', target = '') {
+    if (!scenarioById.has(id)) return;
+    selectedScenario = id;
+    comparison = scenarioById.has(compare) ? compare : null;
+    const steps = list(scenarioById.get(id).steps);
+    stepIndex = Math.max(0, steps.findIndex((step) => text(step.cycle) === text(target)));
+    signalPage = 0;
+    renderTimeline();
+    go('timeline');
+  }
+
+  function compatibleComparisons(item) {
+    const seen = new Map();
+    function remember(id, caption) {
+      if (id !== item.id && scenarioById.has(id) && !seen.has(id)) seen.set(id, caption + ' · ' + id);
+    }
+    remember(item.compare, '正常对照');
+    for (const finding of fixes) {
+      if (finding.scenario === item.id) remember(finding.fix.scenario, '修复后推演');
+      if (finding.fix.scenario === item.id) remember(finding.scenario, '修复前');
+    }
+    remember(comparison, '场景对照');
+    return seen;
+  }
+
+  function valueAt(step, side, signal) {
+    const signals = step && step[side];
+    return signals && Object.hasOwn(signals, signal) ? text(signals[signal]) : '';
+  }
+
+  function logic(value) {
+    if (/^(0|1'b0)$/i.test(value)) return 'low';
+    if (/^(1|1'b1)$/i.test(value)) return 'high';
+    return '';
+  }
+
+  function stepFacts(step, title) {
+    if (!step) return section(title, empty('当前周期没有记录。'));
+    return section(title,
+      facts([
+        ['周期', visible(step.cycle)], ['实例', instanceLink(step.instance)],
+        ['源码', source(step.source)], ['命中分支', step.branch],
+        ['期望', step.expected], ['观察', step.observed]
+      ]),
+      step.code ? element('pre', '', element('code', '', step.code)) : null
+    );
+  }
+
+  function renderTimeline() {
+    const root = select('#timeline');
+    const item = scenarioById.get(selectedScenario);
+    if (!item) {
+      root.replaceChildren(heading('信号时间轴'), section('逐拍观察', empty('没有场景可供查看。')));
+      return;
+    }
+    const steps = list(item.steps);
+    const choices = compatibleComparisons(item);
+    const reference = scenarioById.get(comparison === null ? item.compare : comparison);
+    const referenceByCycle = new Map();
+    const referenceByInstance = new Map();
+    for (const step of list(reference && reference.steps)) {
+      const cycle = text(step.cycle);
+      if (!referenceByCycle.has(cycle)) referenceByCycle.set(cycle, step);
+      referenceByInstance.set(JSON.stringify([cycle, step.instance]), step);
+    }
+    const matrix = element('div', 'stack');
+    const details = element('div', reference ? 'split' : '');
+    const cycleNav = element('div', 'toolbar');
+    const shownScenarios = scenarios.map((entry) => [entry.id, entry.id + (entry.tp ? ' · ' + entry.tp : '')]);
+    const stepsPerPage = 9;
+    const signalsPerPage = 20;
+    const previousCycle = button('上一拍', () => changeStep(stepIndex - 1), 'button small');
+    const nextCycle = button('下一拍', () => changeStep(stepIndex + 1), 'button small');
+    const currentCycle = element('span', 'mono');
+    currentCycle.setAttribute('aria-live', 'polite');
+    cycleNav.append(previousCycle, currentCycle, nextCycle);
+
+    function referenceAt(step) {
+      if (!step || !reference) return null;
+      const cycle = text(step.cycle);
+      return referenceByInstance.get(JSON.stringify([cycle, step.instance]))
+        || referenceByCycle.get(cycle)
+        || null;
+    }
+
+    function drawDetails() {
+      const step = steps[stepIndex];
+      previousCycle.disabled = stepIndex <= 0;
+      nextCycle.disabled = stepIndex >= steps.length - 1;
+      currentCycle.textContent = step ? '第 ' + (stepIndex + 1) + ' / ' + steps.length + ' 拍' : '';
+      details.replaceChildren(stepFacts(step, '当前周期证据'),
+        ...(reference ? [stepFacts(referenceAt(step), '对照周期 · ' + reference.id)] : []));
+    }
+
+    function changeStep(next) {
+      const priorPage = Math.floor(stepIndex / stepsPerPage);
+      stepIndex = Math.max(0, Math.min(steps.length - 1, next));
+      if (priorPage !== Math.floor(stepIndex / stepsPerPage)) {
+        signalPage = 0;
+        drawMatrix();
+      } else {
+        matrix.querySelectorAll('[data-step]').forEach((node) => {
+          const selected = Number(node.dataset.step) === stepIndex;
+          node.classList.toggle('selected', selected);
+          node.firstElementChild.setAttribute('aria-pressed', String(selected));
+        });
+      }
+      drawDetails();
+    }
+
+    function matrixCell(tag, index, content, label, extra = '') {
+      const control = button('', () => changeStep(index), 'signal-value');
+      control.setAttribute('aria-label', label);
+      control.setAttribute('aria-pressed', String(index === stepIndex));
+      control.append(content);
+      const cell = element(tag, (index === stepIndex ? 'selected ' : '') + extra, control);
+      cell.dataset.step = index;
+      if (tag === 'th') cell.scope = 'col';
+      return cell;
+    }
+
+    function drawMatrix() {
+      const first = Math.floor(stepIndex / stepsPerPage) * stepsPerPage;
+      const page = steps.slice(first, first + stepsPerPage);
+      const pageReferences = page.map(referenceAt);
+      const signals = values(page.flatMap((step) => [...Object.keys(step.pre || {}), ...Object.keys(step.post || {})]));
+      signalPage = Math.max(0, Math.min(signalPage, Math.ceil(signals.length / signalsPerPage) - 1));
+      const signalFirst = signalPage * signalsPerPage;
+      const signalLast = Math.min(signalFirst + signalsPerPage, signals.length);
+      const axis = element('th', 'signal-label', '信号 / 周期');
+      axis.scope = 'col';
+      const header = element('tr', '', axis, page.map((step, index) =>
+        matrixCell('th', first + index, '周期 ' + visible(step.cycle), '查看周期 ' + visible(step.cycle))
+      ));
+      const rows = signals.slice(signalFirst, signalLast).map((signal) => {
+        const rowLabel = element('th', 'signal-label', signal);
+        rowLabel.scope = 'row';
+        const cells = page.map((step, index) => {
+          const pre = valueAt(step, 'pre', signal);
+          const post = valueAt(step, 'post', signal);
+          const shown = phase === 'pre' ? pre : post;
+          const changed = pre && post && pre !== post;
+          const result = phase === 'both' && pre !== post ? visible(pre) + ' → ' + visible(post) : visible(shown);
+          const prior = index > 0 ? page[index - 1] : steps[first - 1];
+          const priorValue = prior ? valueAt(prior, phase === 'pre' ? 'pre' : 'post', signal) : '';
+          const level = logic(shown);
+          const mark = level ? element('span', 'wave ' + level + (logic(priorValue) && priorValue !== shown ? ' transition-wave' : '')) : null;
+          if (mark) mark.setAttribute('aria-hidden', 'true');
+          const ref = pageReferences[index];
+          const refValue = ref ? valueAt(ref, phase === 'pre' ? 'pre' : 'post', signal) : '';
+          const refPre = ref && phase === 'both' ? valueAt(ref, 'pre', signal) : '';
+          const differs = ref && (refValue !== shown || (phase === 'both' && refPre !== pre));
+          let referenceDisplay = null;
+          if (differs) {
+            const refText = phase === 'both' && refPre !== refValue
+              ? visible(refPre) + ' → ' + visible(refValue) : visible(refValue);
+            referenceDisplay = element('small', 'reference-value', '对照 ' + refText);
+          }
+          const label = signal + ' 周期 ' + visible(step.cycle) + ' ' + result +
+            (referenceDisplay ? ' ' + referenceDisplay.textContent : '');
+          return matrixCell('td', first + index, element('span', '', result, mark, referenceDisplay), label, changed ? 'transition' : '');
+        });
+        return element('tr', '', rowLabel, cells);
+      });
+      const scrolling = element('div', 'scroll', element('table', 'matrix',
+        element('thead', '', header), element('tbody', '', rows)));
+      scrolling.tabIndex = 0;
+      scrolling.setAttribute('role', 'region');
+      scrolling.setAttribute('aria-label', '逐拍信号表');
+      const tail = [
+        first > 0 ? button('前 ' + stepsPerPage + ' 拍', () => changeStep(first - 1), 'button small') : null,
+        element('span', 'mono', (first + 1) + '–' + (first + page.length) + ' / ' + steps.length + ' 拍'),
+        first + page.length < steps.length ? button('后 ' + stepsPerPage + ' 拍', () => changeStep(first + page.length), 'button small') : null,
+        signalFirst > 0 ? button('上一组信号', () => { signalPage -= 1; drawMatrix(); }, 'button small') : null,
+        signals.length > signalsPerPage ? element('span', 'mono', (signalFirst + 1) + '–' + signalLast + ' / ' + signals.length + ' 信号') : null,
+        signalLast < signals.length ? button('下一组信号', () => { signalPage += 1; drawMatrix(); }, 'button small') : null
+      ];
+      matrix.replaceChildren(scrolling, element('div', 'pager', tail));
+    }
+
+    const controls = element('div', 'toolbar',
+      picklist('场景', shownScenarios, item.id, (id) => {
+        const next = scenarioById.get(id);
+        selectedScenario = id;
+        comparison = next.compare || null;
+        stepIndex = 0;
+        signalPage = 0;
+        renderTimeline();
+        root.querySelector('select').focus();
+      }),
+      picklist('边沿', [['both', '沿前 → 沿后'], ['pre', '沿前'], ['post', '沿后']], phase, (value) => {
+        phase = value;
+        if (steps.length) drawMatrix();
+      }),
+      choices.size ? picklist('对照', [['', '关闭对照'], ...choices], reference ? reference.id : '', (value) => {
+        comparison = value;
+        renderTimeline();
+        root.querySelectorAll('select')[2].focus();
+      }) : null,
+      element('label', 'checkbox-label', pickScenario(item), '随复核导出此场景')
+    );
+    root.replaceChildren(
+      heading('信号时间轴', '选择周期以查看关联分支、源码、期望和值。'),
+      section('场景', controls, facts([
+        ['测试点', item.tp], ['配置', item.config], ['激励', item.stimulus],
+        ['状态', status(item.status)], ['原因', item.reason]
+      ])),
+      section('逐拍信号', steps.length ? cycleNav : empty('此场景没有逐拍记录。'), matrix),
+      steps.length ? details : null
+    );
+    if (steps.length) {
+      drawMatrix();
+      drawDetails();
+    }
+  }
+
+  function renderMap() {
+    const root = select('#map');
+    const tree = element('div', 'stack');
+    const links = element('div', 'stack');
+    const agreements = element('div', 'stack');
+    const detail = element('div', 'spotlight');
+    const graphLinks = list(data.links);
+    function choose(path) {
+      selectedInstance = path;
+      const item = instanceByPath.get(path);
+      if (!item) return;
+      detail.replaceChildren(section(item.path, facts([['模块', item.module], ['端口', item.ports], ['源码', source(item.source)]])));
+    }
+    function redraw(query = '') {
+      const filtered = instances.filter((item) => match(query, item.path, item.module, item.ports, item.source));
+      pageList(tree, filtered, (items) => table(['实例层级', '模块', '端口', '源码'], items, (item) => [
+        button(item.path, () => choose(item.path), 'text-button mono'), item.module, item.ports, source(item.source)
+      ], '实例层级'), '实例层级', Math.max(0, Math.floor(filtered.findIndex((item) => item.path === selectedInstance) / 12)));
+    }
+    pageList(links, graphLinks, (items) => table(['来源', '连接', '去向'], items,
+      (item) => [instanceLink(item.from), item.label, instanceLink(item.to)], '模块连接'), '模块连接');
+    pageList(agreements, contracts, (items) => table(['规格 ID', '规格约束', '来源'], items,
+      (item) => [item.id, item.rule, source(item.source)], '规格契约'), '规格契约');
+    root.replaceChildren(
+      heading('设计地图', '定位实例、模块连线和规格约束。'),
+      section('实例层级', element('div', 'toolbar', search('查找实例', '实例路径、模块或端口', redraw)), tree),
+      detail,
+      section('模块连接', links),
+      section('规格契约', agreements)
+    );
+    choose(selectedInstance);
+    redraw();
+  }
+
+  function renderFixes() {
+    const root = select('#fixes');
+    const body = element('div', 'stack');
+    if (!fixes.length) {
+      root.replaceChildren(heading('修复与影响'), section('修复建议', empty('没有修复建议。')));
+      return;
+    }
+    const item = findingById.get(selectedFix);
+    const current = item && item.fix ? item : fixes[0];
+    const editor = picklist('缺陷', fixes.map((entry) => [entry.id, entry.id + ' · ' + visible(entry.title)]), current.id, (id) => {
+      selectedFix = id;
+      renderFixes();
+      select('#fixes select').focus();
+    });
+    const patch = current.fix;
+    const diff = element('pre', 'diff', text(patch.diff).split(/\r?\n/).map((line) => {
+      const change = line.startsWith('+') && !line.startsWith('+++') ? 'add'
+        : line.startsWith('-') && !line.startsWith('---') ? 'remove' : 'context';
+      return element('span', 'diff-' + change, line);
+    }));
+    diff.tabIndex = 0;
+    diff.setAttribute('aria-label', '修复差异');
+    pageList(body, list(patch.checks), (items) => table(['检查目标', '影响或结果'], items,
+      (entry) => [entry.target, entry.result], '修复影响检查'), '修复影响检查');
+    root.replaceChildren(
+      heading('修复与影响', '核对建议变更、影响检查和修复前后推演。'),
+      section('修复建议',
+        element('div', 'toolbar', editor),
+        facts([['建议依据', patch.rationale], ['原始影响', current.impact], ['源码', source(current.source)]]),
+        patch.diff ? diff : empty(patch.blocked || '没有可显示的 diff。'),
+        element('div', 'actions',
+          button('返回缺陷详情', () => openFinding(current.id)),
+          scenarioById.has(patch.scenario) && scenarioById.has(current.scenario)
+            ? button('对照原始与修复后推演', () => showTimeline(current.scenario, patch.scenario, current.failure || current.first))
+            : scenarioById.has(patch.scenario) ? button('查看修复后推演', () => showTimeline(patch.scenario)) : null)),
+      section('影响检查', body)
+    );
+  }
+
+  function renderGaps() {
+    const gaps = element('div', 'stack');
+    const branches = element('div', 'stack');
+    let branchFilter = '';
+    function refresh() {
+      const records = list(data.branches).filter((item) => !branchFilter || item.status === branchFilter);
+      pageList(branches, records, (items) => table(['分支', '源码', '条件', '状态', '关联场景'], items,
+        (item) => [item.id, source(item.source), item.condition, status(item.status), pointLink(item.scenario)], '分支与覆盖'), '分支与覆盖');
+    }
+    pageList(gaps, list(data.gaps), (items) => table(['续查目标', '缺口原因', '下一步'], items,
+      (item) => [item.target, item.reason, item.next], '续查缺口'), '续查缺口');
+    select('#gaps').replaceChildren(
+      heading('缺口与续查', '查看受阻原因、分支覆盖情况与续查建议。'),
+      section('续查清单', gaps),
+      section('分支与覆盖',
+        element('div', 'toolbar', picklist('分支状态', [['', '全部'], ['hit', '已命中'], ['open', '待覆盖'], ['blocked', '受阻']], '',
+          (value) => { branchFilter = value; refresh(); })),
+        branches)
+    );
+    refresh();
+  }
+
+  select('#run-meta').append(...[['顶层', data.top], ['配置', data.config], ['模式', data.mode]]
+    .filter(([, value]) => value)
+    .map(([label, value]) => badge(label + ' · ' + value)));
+  select('#finding-count').textContent = text(findingsA.length + findingsB.length);
+  select('#export-review').addEventListener('click', exportReview);
+  updateExportCount();
+  renderOverview();
+  renderFindings();
+  renderStimuli();
+  renderTimeline();
+  renderMap();
+  renderFixes();
+  renderGaps();
+  window.addEventListener('hashchange', () => navigateFromHash());
+  window.addEventListener('popstate', () => navigateFromHash());
+  navigateFromHash(false);
+})();
+</script>
+</body>
+</html>

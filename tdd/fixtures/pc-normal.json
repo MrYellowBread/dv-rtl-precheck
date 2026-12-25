@@ -1,0 +1,14 @@
+{
+  "good": {
+    "expected": 12,
+    "observed": 12,
+    "grade": "none",
+    "first": null
+  },
+  "bad": {
+    "expected": 12,
+    "observed": 12,
+    "grade": "A",
+    "first": null
+  }
+}

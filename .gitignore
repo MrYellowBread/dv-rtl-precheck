@@ -1,0 +1,18 @@
+# Runtime reports and caches
+.rtl-precheck/
+.tmp/
+dist/
+__pycache__/
+*.pyc
+
+# Local agent installation locations
+.agents/
+.claude/
+.dsh/
+.codex/
+
+# Editors and OS files
+.vscode/
+.idea/
+.DS_Store
+Thumbs.db
